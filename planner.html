@@ -196,6 +196,12 @@
   .talkadd{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
   .talkadd input{flex:1 1 100%}
   .talkadd .btn{padding:10px}
+  .chip.out{border-color:#D4D4D8;background:#F4F4F5;color:#71717A;text-decoration:line-through}
+  .chip.out::before{content:"✕ ";text-decoration:none;color:#A1A1AA}
+  .talk li{position:relative;padding-right:34px}
+  .talk li .del{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:#A1A1AA;font-size:17px;font-weight:900;padding:2px 6px}
+  .poll .x{border:0;background:transparent;color:#A1A1AA;font-size:20px;font-weight:900;padding:4px 6px}
+  .stack3{display:grid;gap:8px}
   .modal{position:fixed;inset:0;background:rgba(24,24,27,.45);display:flex;align-items:center;justify-content:center;z-index:30;padding:20px}
   .modal .box{background:#fff;border-radius:22px;padding:20px;width:100%;max-width:340px;border:3px solid var(--ink);box-shadow:4px 5px 0 var(--ink)}
   .modal h3{margin:0 0 6px;font-weight:900}
@@ -287,15 +293,38 @@
         <div class="row"><button class="btn sec" id="finalClear">Clear</button><button class="btn pri" id="finalSet">📌 Pin plan</button></div>
       </div>
       <div class="card">
+        <h3>Families</h3>
+        <p class="sub">Rename a family (their answers stay), or delete one with all their answers, rankings and pros &amp; cons.</p>
+        <div class="stack3">
+          <select id="mgFam"></select>
+          <div class="addrow" style="margin:0"><input id="mgFamName" type="text" maxlength="20" placeholder="New name"><button class="btn sec mini" id="mgFamRename">Rename</button></div>
+          <button class="btn danger" id="mgFamDelete">Delete family</button>
+        </div>
+      </div>
+      <div class="card">
         <h3>Places</h3>
-        <p class="sub">Remove a suggested place (and its pros &amp; cons).</p>
-        <div class="addrow"><select id="rmPlace"></select><button class="btn danger mini" id="rmPlaceBtn">Remove</button></div>
+        <p class="sub">Fix a place's name, or remove it (and its pros &amp; cons).</p>
+        <div class="stack3">
+          <select id="rmPlace"></select>
+          <div class="addrow" style="margin:0"><input id="mgPlaceName" type="text" maxlength="40" placeholder="New name"><button class="btn sec mini" id="mgPlaceRename">Rename</button></div>
+          <button class="btn danger" id="rmPlaceBtn">Remove place</button>
+        </div>
       </div>
       <div class="card">
         <h3>Answers</h3>
         <p class="sub">Remove one family's answers, or wipe them all.</p>
         <div class="addrow"><select id="rmFam"></select><button class="btn danger mini" id="rmFamBtn">Remove</button></div>
         <div class="row"><button class="btn danger" id="resetAll">Reset all answers</button></div>
+      </div>
+      <div class="card">
+        <h3>Organizer PIN</h3>
+        <p class="sub">Change the 4-digit PIN. There's no way to recover a forgotten PIN, so save it somewhere.</p>
+        <div class="addrow"><input id="newPin" type="tel" inputmode="numeric" maxlength="4" placeholder="New PIN"><button class="btn sec mini" id="newPinBtn">Change</button></div>
+      </div>
+      <div class="card">
+        <h3>Delete poll</h3>
+        <p class="sub">Permanently deletes this poll and everyone's answers, places and pros &amp; cons.</p>
+        <button class="btn danger" id="delPoll">🗑️ Delete this poll</button>
       </div>
     </div>
   </section>
@@ -310,7 +339,7 @@
       <div class="row"><a class="btn wa" id="shWa" target="_blank" rel="noopener">Share on WhatsApp</a></div>
       <div class="row"><button class="btn sec" id="shCopy">Copy link</button></div>
       <div class="row"><button class="btn pri" id="shGo">Open poll →</button></div>
-      <p class="note">Remember your PIN. You'll need it to change settings from another phone.</p>
+      <p class="note" style="color:#B45309">📝 Save your PIN somewhere (screenshot works). You'll need it to change settings from another phone, and it can't be recovered.</p>
     </div>
   </section>
 
@@ -358,6 +387,8 @@
         <textarea id="notes" maxlength="500" placeholder="e.g. Can drive, arriving late, kids' ages…"></textarea>
       </div>
       <div class="row"><button id="save" class="btn save">Save our answers</button></div>
+      <div class="row"><button id="withdraw" class="btn sec" style="font-size:14px;padding:11px">🚫 We can't make it</button></div>
+      <p class="note" id="outNote" style="color:#B91C1C" hidden>You're marked as not joining. Save answers any time to rejoin.</p>
       <p class="note" id="status">Connecting…</p>
     </section>
 
@@ -511,9 +542,12 @@ function renderMyPolls(){
   const list=myPolls();
   $("#myPollsCard").classList.toggle("hidden",!list.length);
   $("#myPolls").innerHTML=list.map(p=>`<div class="poll" data-code="${esc(p.code)}"><div class="e" style="background:repeating-linear-gradient(-45deg,${(THEMES[p.theme]||THEMES.trip).s1} 0 6px,${(THEMES[p.theme]||THEMES.trip).s2} 6px 12px)">${(THEMES[p.theme]||THEMES.trip).e}</div>
-    <div class="t"><b>${esc(p.title)}</b><span>${p.start&&p.end?rangeText(p.start,p.end):""} · ${esc(p.code)}</span></div><div class="go">›</div></div>`).join("");
+    <div class="t"><b>${esc(p.title)}</b><span>${p.start&&p.end?rangeText(p.start,p.end):""} · ${esc(p.code)}</span></div><button class="x" data-hide="${esc(p.code)}" aria-label="Remove from my polls">×</button></div>`).join("");
 }
-$("#myPolls").addEventListener("click",e=>{const r=e.target.closest("[data-code]"); if(r) go(r.dataset.code);});
+$("#myPolls").addEventListener("click",async e=>{
+  const h=e.target.closest("[data-hide]");
+  if(h){ e.stopPropagation(); if(await confirmBox("Remove from My polls?","This only hides it on this phone. The poll itself isn't deleted, and you can rejoin with its code.")){ store("tp:myPolls",myPolls().filter(p=>p.code!==h.dataset.hide)); renderMyPolls(); } return; }
+  const r=e.target.closest("[data-code]"); if(r) go(r.dataset.code);});
 
 /* ---------- routing ---------- */
 function show(v){
@@ -583,6 +617,10 @@ $("#setupSave").onclick=async()=>{
   const btn=$("#setupSave"); btn.disabled=true;
   try{
     if(editing){
+      const gone=famList().filter(f=>!sFams.some(x=>keyOf(x)===keyOf(f)));
+      const withData=gone.filter(f=>people[keyOf(f)]);
+      if(withData.length && !await confirmBox("Delete families?",`${withData.join(", ")} ${withData.length>1?"have":"has"} saved answers. Deleting removes their answers, place rankings and pros & cons too.`)){ btn.disabled=false; return; }
+      for(const f of gone) await deleteFamilyData(f);
       await roomRef(room).child("config").update({title,theme:sTheme,start,end,families:sFams});
       await roomRef(room).update({lastAccessed:Date.now(),phase:"trip-poll"});
       toast("Settings saved ✓"); renderRoom(); show("vRoom");
@@ -621,7 +659,7 @@ function go(code){
     cfg=Object.assign({},code===LEGACY.code?LEGACY.cfg:{}, v.config||{});
     people=normalize(v.people||{}); places=v.places||{}; talk=v.talk||{};
     DAYS=dayList(cfg.start,cfg.end);
-    if(firstSnap){ firstSnap=false; rememberPoll(code,cfg); restoreDraft(); show("vRoom"); showTab(load("tp:tab:"+code,"vote")); }
+    if(firstSnap){ firstSnap=false; rememberPoll(code,cfg); checkOrg().then(()=>renderDash()); restoreDraft(); show("vRoom"); showTab(load("tp:tab:"+code,"vote")); }
     renderRoom();
   }, err=>{ toast("Can't load poll: "+err.message); });
 }
@@ -639,6 +677,9 @@ function famList(){
   Object.values(people).forEach(p=>{ if(p.name && !set.some(f=>keyOf(f)===keyOf(p.name))) set.push(p.name); });
   return set;
 }
+const isOut=f=>{const p=people[keyOf(f)]; return !!(p&&p.withdrawn);};
+let isOrg=false;
+async function checkOrg(){ const sp=load("tp:pin:"+room,null); isOrg=!cfg.pinHash || !!(sp && await pinOK(sp)); }
 
 /* header + banners */
 function renderHeader(){
@@ -663,7 +704,9 @@ function restoreDraft(){
 function draft(){ store(draftKey(),{fam:currentFamName()||$("#fam").value,v:vals,rank:myRank,adults:hc.adults,kids:hc.kids,notes:$("#notes").value}); }
 function currentFamName(){ return $("#fam").value==="__new" ? $("#newFam").value.trim() : $("#fam").value; }
 function renderFamSelect(){
-  const sel=$("#fam"), want=sel.value||sel.dataset.want||"", fams=famList();
+  const sel=$("#fam"), fams=famList(), fromDraft=!!sel.dataset.want;
+  let want=sel.dataset.want||sel.value||"";
+  if(want && want!=="__new" && !fams.includes(want) && !fromDraft){ want=""; loadedFor=null; }
   sel.innerHTML=`<option value="">Choose your family…</option>`+fams.map(f=>`<option>${esc(f)}</option>`).join("")+`<option value="__new">➕ Add my family</option>`;
   if(want==="__new") sel.value="__new"; else if(fams.includes(want)) sel.value=want;
   else if(want){ sel.value="__new"; $("#newFam").value=want; }
@@ -757,10 +800,11 @@ function renderPlaceDetail(sc){
   if(!p){ box.classList.add("hidden"); return; }
   const keep=document.activeElement&&document.activeElement.id==="talkIn"?$("#talkIn").value:"";
   const list=k=>p.by[k].length?p.by[k].map(esc).join(", "):"—";
-  const cm=Object.values(talk[p.id]||{}).sort((a,b)=>(a.t||0)-(b.t||0));
+  const cm=Object.entries(talk[p.id]||{}).map(([id,c])=>({id,...c})).sort((a,b)=>(a.t||0)-(b.t||0));
+  const meK=keyOf(currentFamName()||"");
   box.innerHTML=`<h4>📍 ${esc(p.name)}</h4>
     <div><b>🥇 1st:</b> ${list(0)}</div><div><b>🥈 2nd:</b> ${list(1)}</div><div><b>🥉 3rd:</b> ${list(2)}</div>
-    <ul class="talk">${cm.map(c=>`<li class="${c.kind==="con"?"con":"pro"}">${c.kind==="con"?"👎":"👍"} <b>${esc(c.fam||"")}</b>: ${esc(c.text)}</li>`).join("")}</ul>
+    <ul class="talk">${cm.map(c=>`<li class="${c.kind==="con"?"con":"pro"}">${c.kind==="con"?"👎":"👍"} <b>${esc(c.fam||"")}</b>: ${esc(c.text)}${isOrg||(meK&&keyOf(c.fam||"")===meK)?`<button class="del" data-del="${c.id}" aria-label="Delete">×</button>`:""}</li>`).join("")}</ul>
     <div class="talkadd"><input id="talkIn" type="text" maxlength="140" placeholder="Add a pro or con for ${esc(p.name)}…">
       <button class="btn sec" data-kind="pro" style="background:#F0FDF4;border-color:#86EFAC">👍 Pro</button><button class="btn sec" data-kind="con" style="background:#FEF2F2;border-color:#FCA5A5">👎 Con</button></div>`;
   if(keep){ $("#talkIn").value=keep; $("#talkIn").focus(); }
@@ -768,12 +812,25 @@ function renderPlaceDetail(sc){
 }
 $("#placeRank").onclick=e=>{ const r=e.target.closest("[data-place]"); if(!r)return; selPlace=selPlace===r.dataset.place?null:r.dataset.place; renderPlaceDash();
   if(selPlace) setTimeout(()=>$("#placeDetail").scrollIntoView({behavior:"smooth",block:"nearest"}),50); };
-$("#placeDetail").onclick=async e=>{ const b=e.target.closest("[data-kind]"); if(!b||!selPlace)return;
+$("#placeDetail").onclick=async e=>{
+  const del=e.target.closest("[data-del]");
+  if(del&&selPlace){ if(await confirmBox("Delete this comment?","It will be removed for everyone.")){ await ref.child(`talk/${selPlace}/${del.dataset.del}`).remove(); toast("Deleted"); } return; }
+  const b=e.target.closest("[data-kind]"); if(!b||!selPlace)return;
   const text=$("#talkIn").value.trim(); if(!text) return toast("Type a pro or con first");
   const fam=currentFamName(); if(!fam){ toast("Pick your family on the \"Our answers\" tab first"); return; }
   $("#talkIn").value=""; $("#talkIn").blur();
   try{ await ref.child("talk/"+selPlace).push({fam,text:text.slice(0,140),kind:b.dataset.kind,t:Date.now()}); toast(b.dataset.kind==="pro"?"Pro added 👍":"Con added 👎"); }
   catch(err){ toast("Couldn't post: "+err.message); } };
+
+$("#withdraw").onclick=async()=>{
+  if(cfg.locked) return toast("Voting is closed");
+  const name=currentFamName(); if(!name) return toast("Choose your family first");
+  if(!await confirmBox("Can't make it?",`This marks ${name} as not joining and clears your dates and place picks. You can rejoin any time by saving answers again.`)) return;
+  try{ await ref.child("people/"+keyOf(name)).set({name,withdrawn:true,t:Date.now()});
+    if(!(cfg.families||[]).some(f=>keyOf(f)===keyOf(name))) ref.child("config/families").transaction(l=>{l=l||[]; if(!l.some(f=>keyOf(f)===keyOf(name))) l.push(name); return l;}).catch(()=>{});
+    myRank=[]; loadedFor=null; draft(); toast("Marked as not joining"); }
+  catch(err){ toast("Couldn't save: "+err.message); }
+};
 
 /* tabs */
 function showTab(t){
@@ -788,7 +845,8 @@ DB.ref(".info/connected").on("value",s=>{ $("#status").textContent=s.val()?"Conn
 function answered(){ return Object.values(people).filter(p=>p.name && DAYS.some(d=>p.v[d]!==undefined)); }
 function renderRoom(){
   renderHeader(); renderFamSelect(); loadMine(); renderDays(); renderHC(); renderPlaces();
-  $("#save").disabled=!!cfg.locked;
+  $("#save").disabled=!!cfg.locked; $("#withdraw").disabled=!!cfg.locked;
+  const me=people[keyOf(currentFamName()||"")]; $("#outNote").hidden=!(me&&me.withdrawn);
   $("#roomCode").textContent=room;
   $("#shareWa").href="https://wa.me/?text="+encodeURIComponent(shareText(cfg,room));
   renderDash();
@@ -799,10 +857,11 @@ function renderDash(){
   const ppl=answered().sort((a,b)=>famList().indexOf(a.name)-famList().indexOf(b.name)), n=ppl.length, fams=famList();
   const A=ppl.reduce((s,p)=>s+(+p.adults||0),0), K=ppl.reduce((s,p)=>s+(+p.kids||0),0);
   $("#cnt").textContent=n?`(${n})`:"";
-  $("#kF").textContent=fams.length?`${n}/${fams.length}`:n; $("#kA").textContent=A; $("#kK").textContent=K; $("#kT").textContent=A+K;
-  const done=new Set(ppl.map(p=>keyOf(p.name))), pending=fams.filter(f=>!done.has(keyOf(f)));
-  $("#chips").innerHTML=(fams.length?fams.map(f=>`<span class="chip ${done.has(keyOf(f))?"done":""}">${esc(f)}</span>`).join(""):'<span class="note" style="margin:0">No families yet.</span>')
-    +(fams.length?`<div class="note" style="width:100%;margin-top:6px">${pending.length?`Waiting on ${pending.length}.`:"Everyone's in! 🎉"}</div>`:"");
+  const outs=fams.filter(isOut), live=fams.filter(f=>!isOut(f));
+  $("#kF").textContent=live.length?`${n}/${live.length}`:n; $("#kA").textContent=A; $("#kK").textContent=K; $("#kT").textContent=A+K;
+  const done=new Set(ppl.map(p=>keyOf(p.name))), pending=live.filter(f=>!done.has(keyOf(f)));
+  $("#chips").innerHTML=(fams.length?fams.map(f=>`<span class="chip ${isOut(f)?"out":done.has(keyOf(f))?"done":""}">${esc(f)}</span>`).join(""):'<span class="note" style="margin:0">No families yet.</span>')
+    +(fams.length?`<div class="note" style="width:100%;margin-top:6px">${pending.length?`Waiting on ${pending.length}.`:"Everyone's in! 🎉"}${outs.length?` ${outs.length} not joining.`:""}</div>`:"");
   $("#nudgeRow").classList.toggle("hidden",!pending.length);
   if(pending.length) $("#nudge").href="https://wa.me/?text="+encodeURIComponent(`${(THEMES[cfg.theme]||THEMES.trip).e} ${cfg.title}: still waiting on ${pending.join(", ")}! 🙏\nPick your dates here: ${linkFor(room)}`);
 
@@ -849,7 +908,7 @@ function renderDash(){
   const rows=fams.map(f=>{ const p=people[keyOf(f)];
     const cells=DAYS.map(d=>{ const v=p?p.v[d]:undefined;
       return v===undefined?`<td><span class="cell empty">·</span></td>`:`<td><span class="cell" style="background:${COLOR[v]}" title="${esc(f)} · ${dl(d)}: ${LABEL[v]}">${GLYPH[v]}</span></td>`; }).join("");
-    return `<tr><td class="n" data-fam="${esc(f)}">${esc(f)}<small>${p?`${+p.adults||0}A · ${+p.kids||0}K`:"pending"}</small></td>${cells}</tr>`; }).join("");
+    return `<tr><td class="n" data-fam="${esc(f)}">${esc(f)}<small>${p&&p.withdrawn?"not joining":p?`${+p.adults||0}A · ${+p.kids||0}K`:"pending"}</small></td>${cells}</tr>`; }).join("");
   $("#grid").innerHTML=head+rows;
   renderFamDetail();
 
@@ -860,7 +919,7 @@ function renderDayDetail(){
   const box=$("#dayDetail"); if(!selDay||!DAYS.includes(selDay)){box.classList.add("hidden");return;}
   const ppl=answered(), g=[[],[],[]], d=selDay; ppl.forEach(p=>{const v=p.v[d]; if(v!==undefined) g[v].push(p);});
   const cnt=a=>a.reduce((s,p)=>s+(+p.adults||0)+(+p.kids||0),0);
-  const pend=famList().filter(f=>{const p=people[keyOf(f)]; return !p||p.v[d]===undefined;});
+  const pend=famList().filter(f=>{const p=people[keyOf(f)]; return !isOut(f)&&(!p||p.v[d]===undefined);});
   const line=k=>`<div><span style="color:${COLOR[k]};font-weight:800">${GLYPH[k]} ${LABEL[k]}:</span> ${g[k].length?g[k].map(p=>esc(p.name)).join(", "):"—"}${k>0&&g[k].length?` <span style="color:var(--muted)">(${cnt(g[k])} people)</span>`:""}</div>`;
   const x=dInfo(d);
   box.innerHTML=`<h4>${dl(d)}${x.hol?" · "+x.hol:""}</h4>${line(2)}${line(1)}${line(0)}${pend.length?`<div style="color:var(--muted)">Not answered: ${pend.map(esc).join(", ")}</div>`:""}`;
@@ -869,6 +928,7 @@ function renderDayDetail(){
 function renderFamDetail(){
   const box=$("#famDetail"); if(!selFam){box.classList.add("hidden");return;}
   const p=people[keyOf(selFam)];
+  if(p&&p.withdrawn){ box.innerHTML=`<h4>${esc(selFam)}</h4>🚫 Not joining this time.`; box.classList.remove("hidden"); return; }
   if(!p){ box.innerHTML=`<h4>${esc(selFam)}</h4>Hasn't answered yet.`; box.classList.remove("hidden"); return; }
   const by=k=>DAYS.filter(d=>p.v[d]===k).map(short).join(", ")||"—";
   const when=p.t?new Date(p.t).toLocaleString([], {month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):"";
@@ -889,7 +949,7 @@ $("#gearBtn").onclick=async()=>{
 };
 $("#pinCancel").onclick=()=>$("#pinModal").classList.add("hidden");
 $("#pinOk").onclick=async()=>{ const p=$("#pinIn").value.trim();
-  if(await pinOK(p)){ store("tp:pin:"+room,p); $("#pinModal").classList.add("hidden"); openEdit(); } else $("#pinErr").classList.remove("hidden"); };
+  if(await pinOK(p)){ store("tp:pin:"+room,p); isOrg=true; $("#pinModal").classList.add("hidden"); openEdit(); } else $("#pinErr").classList.remove("hidden"); };
 $("#pinIn").addEventListener("keydown",e=>{if(e.key==="Enter")$("#pinOk").click();});
 function openEdit(){
   editing=true; $("#setupHead").textContent="Poll settings"; $("#setupSave").textContent="Save settings";
@@ -907,9 +967,55 @@ function renderOrg(){
   $("#fPlace").innerHTML='<option value="">— No place yet —</option>'+pl.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join("");
   if(f.place&&places[f.place]) $("#fPlace").value=f.place;
   $("#rmPlace").innerHTML=pl.length?pl.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join(""):'<option value="">No places yet</option>';
+  const fl=famList();
+  $("#mgFam").innerHTML=fl.length?fl.map(f=>`<option value="${esc(f)}">${esc(f)}${isOut(f)?" (not joining)":people[keyOf(f)]?"":" (no answers)"}</option>`).join(""):'<option value="">No families yet</option>';
   const ans=answered();
   $("#rmFam").innerHTML=ans.length?ans.map(p=>`<option value="${esc(keyOf(p.name))}">${esc(p.name)}</option>`).join(""):'<option value="">No answers yet</option>';
 }
+async function deleteFamilyData(name){
+  const k=keyOf(name), R=roomRef(room);
+  await R.child("people/"+k).remove();
+  for(const [pid,cs] of Object.entries(talk||{})) for(const [cid,c] of Object.entries(cs||{})) if(keyOf(c.fam||"")===k) await R.child(`talk/${pid}/${cid}`).remove();
+}
+async function deleteFamily(name){
+  await deleteFamilyData(name);
+  await roomRef(room).child("config/families").set((cfg.families||[]).filter(f=>keyOf(f)!==keyOf(name)));
+  sFams=sFams.filter(f=>keyOf(f)!==keyOf(name)); renderSetupBits();
+}
+$("#mgFamDelete").onclick=async()=>{ const f=$("#mgFam").value; if(!f)return;
+  const has=!!people[keyOf(f)];
+  if(!await confirmBox(`Delete ${f}?`,has?`This removes ${f} from the poll along with their answers, place rankings and pros & cons.`:`This removes ${f} from the family list.`)) return;
+  try{ await deleteFamily(f); toast(`${f} deleted`); renderOrg(); }catch(err){ toast("Couldn't delete: "+err.message); } };
+$("#mgFamRename").onclick=async()=>{
+  const from=$("#mgFam").value, to=$("#mgFamName").value.trim().replace(/\s+/g," ");
+  if(!from) return; if(!to) return toast("Type the new name");
+  const fk=keyOf(from), tk=keyOf(to); if(!tk) return toast("That name won't work. Try letters.");
+  if(tk!==fk && famList().some(f=>keyOf(f)===tk)) return toast(`${to} already exists. Delete one first.`);
+  try{
+    const R=roomRef(room), p=people[fk];
+    if(p){ const np=Object.assign({},p,{name:to}); delete np.v; np.v=p.v||{}; await R.child("people/"+tk).set(np); if(tk!==fk) await R.child("people/"+fk).remove(); }
+    for(const [pid,cs] of Object.entries(talk||{})) for(const [cid,c] of Object.entries(cs||{})) if(keyOf(c.fam||"")===fk) await R.child(`talk/${pid}/${cid}/fam`).set(to);
+    for(const [pid,pl] of Object.entries(places||{})) if(pl&&keyOf(pl.by||"")===fk) await R.child(`places/${pid}/by`).set(to);
+    const fams=(cfg.families||[]).slice(); const i=fams.findIndex(f=>keyOf(f)===fk); if(i>=0) fams[i]=to; else fams.push(to);
+    await R.child("config/families").set(fams);
+    sFams=sFams.map(f=>keyOf(f)===fk?to:f); renderSetupBits();
+    const d=load(draftKey(),null); if(d&&keyOf(d.fam||"")===fk){ d.fam=to; store(draftKey(),d); $("#fam").dataset.want=to; }
+    $("#mgFamName").value=""; toast(`Renamed to ${to}`); renderOrg();
+  }catch(err){ toast("Couldn't rename: "+err.message); }
+};
+$("#mgPlaceRename").onclick=async()=>{ const id=$("#rmPlace").value, to=$("#mgPlaceName").value.trim().replace(/\s+/g," ");
+  if(!id||!places[id]) return; if(!to) return toast("Type the new name");
+  if(placeList().some(p=>p.id!==id&&p.name.toLowerCase()===to.toLowerCase())) return toast("That place is already on the list");
+  await roomRef(room).child(`places/${id}/name`).set(to); $("#mgPlaceName").value=""; toast(`Renamed to ${to}`); renderOrg(); };
+$("#newPinBtn").onclick=async()=>{ const p=$("#newPin").value.trim(); if(!/^\d{4}$/.test(p)) return toast("PIN must be 4 digits");
+  await roomRef(room).child("config/pinHash").set(await sha(p)); store("tp:pin:"+room,p); $("#newPin").value=""; toast("PIN changed. Save it somewhere!"); };
+$("#delPoll").onclick=async()=>{
+  if(!await confirmBox("Delete this poll?",`"${cfg.title}" and everyone's answers will be permanently deleted. This can't be undone.`)) return;
+  const code=room, R=roomRef(code);
+  try{ leaveRoom(); await R.remove(); store("tp:myPolls",myPolls().filter(p=>p.code!==code)); try{localStorage.removeItem("tp:draft:"+code);localStorage.removeItem("tp:pin:"+code);}catch(e){}
+    goHome(); toast("Poll deleted"); }
+  catch(err){ toast("Couldn't delete: "+err.message); }
+};
 $("#lockBtn").onclick=async()=>{ const nv=!cfg.locked; await roomRef(room).child("config/locked").set(nv); cfg.locked=nv; toast(nv?"Voting locked 🔒":"Voting reopened"); renderOrg(); };
 $("#finalSet").onclick=async()=>{ let a=$("#fStart").value,b=$("#fEnd").value; if(b<a)[a,b]=[b,a];
   const pl=$("#fPlace").value; const fin={from:a,to:b}; if(pl) fin.place=pl;

@@ -71,7 +71,7 @@
   .day.wkstart{border-top:2px solid var(--line);margin-top:4px;padding-top:12px}
   .dname{font-weight:900;font-size:15px;line-height:1.1}
   .dname small{display:block;font-weight:700;color:var(--muted);font-size:12px}
-  .tg{display:inline-block;margin-top:2px;color:#fff;background:#EA580C;border-radius:999px;padding:1px 6px;font-size:9.5px;font-weight:900;letter-spacing:.03em}
+  .tg{display:inline-block;white-space:nowrap;margin-top:2px;color:#fff;background:#EA580C;border-radius:999px;padding:1px 6px;font-size:9px;font-weight:900;letter-spacing:0}
   input[type=range]{width:100%;-webkit-appearance:none;appearance:none;height:30px;background:transparent}
   input[type=range]::-webkit-slider-runnable-track{height:10px;border-radius:5px;background:linear-gradient(90deg,var(--no),var(--maybe),var(--yes))}
   input[type=range]::-moz-range-track{height:10px;border-radius:5px;background:linear-gradient(90deg,var(--no),var(--maybe),var(--yes))}
@@ -171,6 +171,31 @@
   .notes li.empty-msg{background:transparent;border:0;padding:0}
   .empty-msg{font-size:13px;color:var(--muted);margin:0;font-weight:700}
 
+  /* places */
+  .prow{display:flex;align-items:center;gap:10px;padding:10px 12px;border:2px solid var(--line);border-radius:16px;margin-top:8px;cursor:pointer;background:#fff;width:100%;text-align:left;font:inherit;color:inherit}
+  .prow:first-child{margin-top:0}
+  .prow.ranked{border-color:var(--ink);box-shadow:2px 3px 0 var(--ink)}
+  .prow .pn{flex:1;min-width:0}
+  .prow .pn b{display:block;font-size:15.5px;font-weight:900}
+  .prow .pn span{font-size:11.5px;color:var(--muted);font-weight:700}
+  .pb{width:34px;height:34px;flex:0 0 auto;border-radius:50%;border:2px dashed #D4D4D8;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:13px;color:#A1A1AA}
+  .pb.r1{background:#FACC15;border:2px solid var(--ink);color:var(--ink)}
+  .pb.r2{background:#E4E4E7;border:2px solid var(--ink);color:var(--ink)}
+  .pb.r3{background:#FDBA74;border:2px solid var(--ink);color:var(--ink)}
+  .rankhint{font-size:12.5px;font-weight:800;color:var(--acc);margin:0 0 10px}
+  .pick{margin-top:14px;padding:14px;border-radius:20px;background:repeating-linear-gradient(-45deg,var(--s1) 0 14px,var(--s2) 14px 28px);border:3px solid var(--ink);box-shadow:3px 4px 0 var(--ink)}
+  .pick .in{background:#fff;border-radius:14px;padding:10px 12px;border:2px solid var(--ink)}
+  .pick .k{font-size:11px;font-weight:900;letter-spacing:.12em;text-transform:uppercase;color:var(--acc)}
+  .pick b{display:block;font-size:18px;font-weight:900;line-height:1.25;margin-top:2px}
+  .pick span{font-size:12.5px;font-weight:700;color:var(--muted)}
+  .talk{list-style:none;margin:8px 0 0;padding:0}
+  .talk li{padding:7px 10px;border-radius:12px;margin-top:6px;font-size:13.5px;font-weight:700;border:2px solid}
+  .talk li.pro{background:#F0FDF4;border-color:#86EFAC}
+  .talk li.con{background:#FEF2F2;border-color:#FCA5A5}
+  .talk li b{font-weight:900}
+  .talkadd{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+  .talkadd input{flex:1 1 100%}
+  .talkadd .btn{padding:10px}
   .modal{position:fixed;inset:0;background:rgba(24,24,27,.45);display:flex;align-items:center;justify-content:center;z-index:30;padding:20px}
   .modal .box{background:#fff;border-radius:22px;padding:20px;width:100%;max-width:340px;border:3px solid var(--ink);box-shadow:4px 5px 0 var(--ink)}
   .modal h3{margin:0 0 6px;font-weight:900}
@@ -252,13 +277,19 @@
         <button class="btn sec" id="lockBtn">🔒 Lock voting</button>
       </div>
       <div class="card">
-        <h3>Final dates</h3>
-        <p class="sub">Pin the decided dates as a banner at the top for everyone.</p>
+        <h3>Final plan</h3>
+        <p class="sub">Pin the decided dates (and place) as a banner at the top for everyone.</p>
+        <div class="field" style="margin-bottom:12px"><label class="lbl" for="fPlace">Place</label><select id="fPlace"></select></div>
         <div class="two">
           <div><label class="lbl" for="fStart">From</label><select id="fStart"></select></div>
           <div><label class="lbl" for="fEnd">To</label><select id="fEnd"></select></div>
         </div>
-        <div class="row"><button class="btn sec" id="finalClear">Clear</button><button class="btn pri" id="finalSet">📌 Pin dates</button></div>
+        <div class="row"><button class="btn sec" id="finalClear">Clear</button><button class="btn pri" id="finalSet">📌 Pin plan</button></div>
+      </div>
+      <div class="card">
+        <h3>Places</h3>
+        <p class="sub">Remove a suggested place (and its pros &amp; cons).</p>
+        <div class="addrow"><select id="rmPlace"></select><button class="btn danger mini" id="rmPlaceBtn">Remove</button></div>
       </div>
       <div class="card">
         <h3>Answers</h3>
@@ -316,6 +347,12 @@
         </div>
         <div id="days"></div>
       </div>
+      <div class="card" id="whereCard">
+        <label class="lbl">📍 Where? Rank your top 3</label>
+        <p class="rankhint" id="rankHint">Tap places in order: 1st, 2nd, 3rd. Tap again to remove.</p>
+        <div id="placeList"></div>
+        <div class="addrow"><input id="placeIn" type="text" maxlength="40" placeholder="Suggest a place, e.g. Atlanta"><button class="btn sec mini" id="placeAdd">Add</button></div>
+      </div>
       <div class="card">
         <label class="lbl" for="notes">Notes</label>
         <textarea id="notes" maxlength="500" placeholder="e.g. Can drive, arriving late, kids' ages…"></textarea>
@@ -331,6 +368,7 @@
         <div class="kpi"><b id="kK">0</b><span>Kids</span></div>
         <div class="kpi"><b id="kT">0</b><span>Total</span></div>
       </div>
+      <div class="pick hidden" id="topPick"><div class="in"><div class="k">⭐ Top pick so far</div><b id="tpMain"></b><span id="tpSub"></span></div></div>
       <div class="card">
         <h3>Who's answered</h3>
         <div class="chips" id="chips"></div>
@@ -341,6 +379,12 @@
         <p class="sub">Pick a trip length to rank every possible window (Yes = 2, Maybe = 1, No = 0).</p>
         <div class="seg" id="len"></div>
         <div id="wins"></div>
+      </div>
+      <div class="card">
+        <h3>📍 Best place</h3>
+        <p class="sub">1st choice = 3 pts · 2nd = 2 · 3rd = 1. Tap a place to see who picked it and add pros &amp; cons.</p>
+        <div id="placeRank"></div>
+        <div id="placeDetail" class="detail hidden"></div>
       </div>
       <div class="card">
         <h3>Day by day</h3>
@@ -558,14 +602,15 @@ $("#setupSave").onclick=async()=>{
   }catch(err){ setupErr("Couldn't save: "+err.message); }
   btn.disabled=false;
 };
-const shareText=(cfg,code)=>`${(THEMES[cfg.theme]||THEMES.trip).e} ${cfg.title}\nWhich dates work for your family? (${rangeText(cfg.start,cfg.end)})\nTap to vote: ${linkFor(code)}\nCode: ${code}`;
+const shareText=(cfg,code)=>`${(THEMES[cfg.theme]||THEMES.trip).e} ${cfg.title}\nWhich dates (and where) work for your family? (${rangeText(cfg.start,cfg.end)})\nTap to vote: ${linkFor(code)}\nCode: ${code}`;
 
 /* ---------- room ---------- */
-let room=null, ref=null, cfg=null, people={}, DAYS=[], tripLen=3, selDay=null, selFam=null, loadedFor=null, firstSnap=true;
+let room=null, ref=null, cfg=null, people={}, places={}, talk={}, DAYS=[], tripLen=3, selDay=null, selFam=null, selPlace=null, loadedFor=null, firstSnap=true;
+let myRank=[];
 const vals={}; const hc={adults:0,kids:0};
-function leaveRoom(){ if(ref) ref.off(); ref=null; room=null; cfg=null; people={}; }
+function leaveRoom(){ if(ref) ref.off(); ref=null; room=null; cfg=null; people={}; places={}; talk={}; }
 function go(code){
-  code=cleanCode(code); leaveRoom(); room=code; ref=roomRef(code); firstSnap=true; selDay=selFam=null; loadedFor=null;
+  code=cleanCode(code); leaveRoom(); room=code; ref=roomRef(code); firstSnap=true; selDay=selFam=selPlace=null; loadedFor=null;
   setURL(code); $("#joinErr").classList.add("hidden"); $("#status").textContent="Connecting…";
   ref.on("value",snap=>{
     const v=snap.val();
@@ -574,7 +619,7 @@ function go(code){
       return;
     }
     cfg=Object.assign({},code===LEGACY.code?LEGACY.cfg:{}, v.config||{});
-    people=normalize(v.people||{});
+    people=normalize(v.people||{}); places=v.places||{}; talk=v.talk||{};
     DAYS=dayList(cfg.start,cfg.end);
     if(firstSnap){ firstSnap=false; rememberPoll(code,cfg); restoreDraft(); show("vRoom"); showTab(load("tp:tab:"+code,"vote")); }
     renderRoom();
@@ -602,8 +647,9 @@ function renderHeader(){
   $("#hsub").textContent=rangeText(cfg.start,cfg.end);
   document.title=`${cfg.title} – Pick Your Dates`;
   const f=cfg.final;
+  const fp=f&&f.place&&places[f.place]?places[f.place].name:"";
   $("#finalBanner").classList.toggle("hidden",!(f&&f.from&&f.to));
-  if(f&&f.from&&f.to) $("#finalBanner").innerHTML=`📌 It's decided: ${dl(f.from)} → ${dl(f.to)}<small>${f.from===f.to?"1 day":dayList(f.from,f.to).length+" days"}</small>`;
+  if(f&&f.from&&f.to) $("#finalBanner").innerHTML=`📌 It's decided: ${fp?esc(fp)+" · ":""}${dl(f.from)} → ${dl(f.to)}<small>${f.from===f.to?"1 day":dayList(f.from,f.to).length+" days"}</small>`;
   $("#lockBanner").classList.toggle("hidden",!cfg.locked);
 }
 
@@ -611,10 +657,10 @@ function renderHeader(){
 function draftKey(){return "tp:draft:"+room;}
 function restoreDraft(){
   const d=load(draftKey(),null);
-  Object.keys(vals).forEach(k=>delete vals[k]); hc.adults=0; hc.kids=0; $("#notes").value="";
-  if(d){ Object.assign(vals,d.v||{}); hc.adults=+d.adults||0; hc.kids=+d.kids||0; $("#notes").value=d.notes||""; $("#fam").dataset.want=d.fam||""; }
+  Object.keys(vals).forEach(k=>delete vals[k]); hc.adults=0; hc.kids=0; $("#notes").value=""; myRank=[];
+  if(d){ Object.assign(vals,d.v||{}); myRank=Array.isArray(d.rank)?d.rank:[]; hc.adults=+d.adults||0; hc.kids=+d.kids||0; $("#notes").value=d.notes||""; $("#fam").dataset.want=d.fam||""; }
 }
-function draft(){ store(draftKey(),{fam:currentFamName()||$("#fam").value,v:vals,adults:hc.adults,kids:hc.kids,notes:$("#notes").value}); }
+function draft(){ store(draftKey(),{fam:currentFamName()||$("#fam").value,v:vals,rank:myRank,adults:hc.adults,kids:hc.kids,notes:$("#notes").value}); }
 function currentFamName(){ return $("#fam").value==="__new" ? $("#newFam").value.trim() : $("#fam").value; }
 function renderFamSelect(){
   const sel=$("#fam"), want=sel.value||sel.dataset.want||"", fams=famList();
@@ -645,8 +691,8 @@ function loadMine(force){
   const name=currentFamName(), k=name&&keyOf(name), p=k&&people[k];
   if(p && (force||loadedFor!==k)){
     loadedFor=k; Object.keys(vals).forEach(x=>delete vals[x]); Object.assign(vals,p.v||{});
-    hc.adults=+p.adults||0; hc.kids=+p.kids||0; $("#notes").value=p.notes||"";
-    renderDays(); renderHC(); draft(); $("#save").textContent="Update our answers";
+    hc.adults=+p.adults||0; hc.kids=+p.kids||0; $("#notes").value=p.notes||""; myRank=Array.isArray(p.rank)?p.rank.slice():[];
+    renderDays(); renderHC(); renderPlaces(); draft(); $("#save").textContent="Update our answers";
   } else if(!p) dirty();
 }
 $("#save").onclick=async()=>{
@@ -658,7 +704,7 @@ $("#save").onclick=async()=>{
   const btn=$("#save"); btn.disabled=true;
   try{
     const prev=people[k]?.v||{};
-    await ref.child("people/"+k).set({name, v:Object.assign({},prev,v), adults:hc.adults, kids:hc.kids, notes:$("#notes").value.trim().slice(0,500), t:Date.now()});
+    await ref.child("people/"+k).set({name, v:Object.assign({},prev,v), adults:hc.adults, kids:hc.kids, notes:$("#notes").value.trim().slice(0,500), rank:myRank.filter(id=>places[id]).slice(0,3), t:Date.now()});
     ref.update({lastAccessed:Date.now(),phase:"trip-poll"}).catch(()=>{});
     if(!(cfg.families||[]).some(f=>keyOf(f)===k)) ref.child("config/families").transaction(list=>{ list=list||[]; if(!list.some(f=>keyOf(f)===k)) list.push(name); return list; }).catch(()=>{});
     loadedFor=k; $("#fam").dataset.want=name; draft();
@@ -666,6 +712,68 @@ $("#save").onclick=async()=>{
   }catch(err){ toast("Couldn't save"); $("#status").textContent="Save failed: "+err.message; }
   btn.disabled=false;
 };
+
+/* places */
+const placeList=()=>Object.entries(places).filter(([,p])=>p&&p.name).map(([id,p])=>({id,...p})).sort((a,b)=>(a.t||0)-(b.t||0));
+function renderPlaces(){
+  const list=placeList(), dis=!!cfg.locked, shown=myRank.filter(id=>places[id]);
+  $("#placeList").innerHTML=list.length?list.map(p=>{ const i=shown.indexOf(p.id);
+    return `<button class="prow ${i>=0?"ranked":""}" data-pid="${p.id}" ${dis?"disabled":""}><span class="pb ${i>=0?"r"+(i+1):""}">${i>=0?["1st","2nd","3rd"][i]:"＋"}</span>
+      <span class="pn"><b>${esc(p.name)}</b>${p.by?`<span>suggested by ${esc(p.by)}</span>`:""}</span></button>`; }).join("")
+    :'<p class="empty-msg">No places yet. Suggest the first one below.</p>';
+  $("#rankHint").textContent = !list.length ? "Add a place to start ranking." : shown.length>=3 ? "✓ Top 3 picked. Tap one to remove it." : `Tap places in order: ${["1st","2nd","3rd"][shown.length]} choice next.`;
+  $("#placeIn").disabled=dis; $("#placeAdd").disabled=dis;
+}
+$("#placeList").onclick=e=>{ const b=e.target.closest("[data-pid]"); if(!b||cfg.locked)return; myRank=myRank.filter(x=>places[x]); const id=b.dataset.pid, i=myRank.indexOf(id);
+  if(i>=0) myRank.splice(i,1); else if(myRank.length<3) myRank.push(id); else return toast("You've picked 3. Tap one to remove it first.");
+  renderPlaces(); draft(); dirty(); };
+async function addPlace(){
+  const name=$("#placeIn").value.trim().replace(/\s+/g," "); if(!name) return;
+  if(placeList().some(p=>p.name.toLowerCase()===name.toLowerCase())){ toast("Already on the list"); $("#placeIn").value=""; return; }
+  try{ const r=ref.child("places").push(); await r.set({name,by:currentFamName()||"",t:Date.now()});
+    $("#placeIn").value=""; myRank=myRank.filter(x=>places[x]||x===r.key); if(myRank.length<3){ myRank.push(r.key); draft(); dirty(); renderPlaces(); } toast(`Added ${name}. Tap Save to keep your ranking.`); }
+  catch(err){ toast("Couldn't add: "+err.message); }
+}
+$("#placeAdd").onclick=addPlace; $("#placeIn").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();addPlace();}});
+function placeScores(){
+  const ppl=Object.values(people).filter(p=>Array.isArray(p.rank)&&p.rank.length);
+  const sc=placeList().map(p=>{ const by=[[],[],[]]; ppl.forEach(x=>{const i=x.rank.indexOf(p.id); if(i>=0&&i<3) by[i].push(x.name);});
+    return {...p, by, pts:by[0].length*3+by[1].length*2+by[2].length}; });
+  sc.sort((a,b)=>(b.pts-a.pts)||(b.by[0].length-a.by[0].length)||((a.t||0)-(b.t||0)));
+  return {sc, voters:ppl.length};
+}
+function renderPlaceDash(){
+  const {sc,voters}=placeScores(), max=Math.max(1,voters*3);
+  $("#placeRank").innerHTML=!sc.length?'<p class="empty-msg">No places suggested yet. Add them on the "Our answers" tab.</p>'
+    :sc.map((p,i)=>{ const t=talk[p.id]||{}, pros=Object.values(t).filter(c=>c.kind==="pro").length, cons=Object.values(t).filter(c=>c.kind==="con").length;
+      return `<div class="win ${i===0&&p.pts?"top":""}" data-place="${p.id}" style="cursor:pointer${selPlace===p.id?";outline:2px solid var(--acc)":""}"><div class="rank">${i+1}</div>
+      <div class="w"><b>${esc(p.name)}</b><div>${p.pts} pts · ${p.by[0].length} first choice${p.by[0].length===1?"":"s"}${pros||cons?` · 👍 ${pros} 👎 ${cons}`:""}</div>
+      <div class="bar" aria-hidden="true"><i style="width:${Math.round(p.pts/max*100)}%"></i></div></div><span style="font-weight:900;color:var(--muted);font-size:20px">›</span></div>`; }).join("");
+  renderPlaceDetail(sc);
+  return sc;
+}
+function renderPlaceDetail(sc){
+  const box=$("#placeDetail"), p=(sc||placeScores().sc).find(x=>x.id===selPlace);
+  if(!p){ box.classList.add("hidden"); return; }
+  const keep=document.activeElement&&document.activeElement.id==="talkIn"?$("#talkIn").value:"";
+  const list=k=>p.by[k].length?p.by[k].map(esc).join(", "):"—";
+  const cm=Object.values(talk[p.id]||{}).sort((a,b)=>(a.t||0)-(b.t||0));
+  box.innerHTML=`<h4>📍 ${esc(p.name)}</h4>
+    <div><b>🥇 1st:</b> ${list(0)}</div><div><b>🥈 2nd:</b> ${list(1)}</div><div><b>🥉 3rd:</b> ${list(2)}</div>
+    <ul class="talk">${cm.map(c=>`<li class="${c.kind==="con"?"con":"pro"}">${c.kind==="con"?"👎":"👍"} <b>${esc(c.fam||"")}</b>: ${esc(c.text)}</li>`).join("")}</ul>
+    <div class="talkadd"><input id="talkIn" type="text" maxlength="140" placeholder="Add a pro or con for ${esc(p.name)}…">
+      <button class="btn sec" data-kind="pro" style="background:#F0FDF4;border-color:#86EFAC">👍 Pro</button><button class="btn sec" data-kind="con" style="background:#FEF2F2;border-color:#FCA5A5">👎 Con</button></div>`;
+  if(keep){ $("#talkIn").value=keep; $("#talkIn").focus(); }
+  box.classList.remove("hidden");
+}
+$("#placeRank").onclick=e=>{ const r=e.target.closest("[data-place]"); if(!r)return; selPlace=selPlace===r.dataset.place?null:r.dataset.place; renderPlaceDash();
+  if(selPlace) setTimeout(()=>$("#placeDetail").scrollIntoView({behavior:"smooth",block:"nearest"}),50); };
+$("#placeDetail").onclick=async e=>{ const b=e.target.closest("[data-kind]"); if(!b||!selPlace)return;
+  const text=$("#talkIn").value.trim(); if(!text) return toast("Type a pro or con first");
+  const fam=currentFamName(); if(!fam){ toast("Pick your family on the \"Our answers\" tab first"); return; }
+  $("#talkIn").value=""; $("#talkIn").blur();
+  try{ await ref.child("talk/"+selPlace).push({fam,text:text.slice(0,140),kind:b.dataset.kind,t:Date.now()}); toast(b.dataset.kind==="pro"?"Pro added 👍":"Con added 👎"); }
+  catch(err){ toast("Couldn't post: "+err.message); } };
 
 /* tabs */
 function showTab(t){
@@ -679,7 +787,7 @@ DB.ref(".info/connected").on("value",s=>{ $("#status").textContent=s.val()?"Conn
 /* dashboard */
 function answered(){ return Object.values(people).filter(p=>p.name && DAYS.some(d=>p.v[d]!==undefined)); }
 function renderRoom(){
-  renderHeader(); renderFamSelect(); loadMine(); renderDays(); renderHC();
+  renderHeader(); renderFamSelect(); loadMine(); renderDays(); renderHC(); renderPlaces();
   $("#save").disabled=!!cfg.locked;
   $("#roomCode").textContent=room;
   $("#shareWa").href="https://wa.me/?text="+encodeURIComponent(shareText(cfg,room));
@@ -702,6 +810,7 @@ function renderDash(){
   const lens=[2,3,4,5,7,10,14].filter(x=>x<=DAYS.length); if(!lens.length) lens.push(DAYS.length||1);
   if(!lens.includes(tripLen)) tripLen=lens.includes(3)?3:lens[0];
   $("#len").innerHTML=lens.map(x=>`<button data-n="${x}" class="${x===tripLen?"on":""}">${x} days</button>`).join("");
+  let bestWin=null;
   if(!n) $("#wins").innerHTML='<p class="empty-msg">Rankings appear once families answer.</p>';
   else{
     const max=tripLen*n*2, wins=[];
@@ -712,11 +821,20 @@ function renderDash(){
       wins.push({a,b:a+tripLen-1,sc,no:[...no],ok:ok.length,people:ok.reduce((s,p)=>s+(+p.adults||0)+(+p.kids||0),0)});
     }
     wins.sort((x,y)=>(x.no.length-y.no.length)||(y.sc-x.sc)||(x.a-y.a));
+    bestWin=wins[0];
     $("#wins").innerHTML=wins.slice(0,3).map((w,i)=>`<div class="win ${i===0?"top":""}"><div class="rank">${i+1}</div>
       <div class="w"><b>${dl(DAYS[w.a])} → ${dl(DAYS[w.b])}</b>
       <div>${w.ok}/${n} families free${w.people?` · ${w.people} people`:""}${w.no.length?` · conflict: ${w.no.map(esc).join(", ")}`:""}</div>
       <div class="bar" aria-hidden="true"><i style="width:${Math.round(w.sc/max*100)}%"></i></div></div>
       <span class="${w.no.length?"tagbad":"tagok"}">${w.no.length?"✕ "+w.no.length+" No":"✓ All in"}</span></div>`).join("");
+  }
+
+  // places + top pick
+  const sc=renderPlaceDash(), bp=sc.find(p=>p.pts>0);
+  $("#topPick").classList.toggle("hidden",!(bestWin||bp));
+  if(bestWin||bp){
+    $("#tpMain").textContent=[bp?"📍 "+bp.name:"", bestWin?`${dl(DAYS[bestWin.a])} → ${dl(DAYS[bestWin.b])}`:""].filter(Boolean).join(" · ");
+    $("#tpSub").textContent=[bestWin?(bestWin.no.length?`${bestWin.ok}/${n} families free for these ${tripLen} days`:`Everyone's free for these ${tripLen} days`):"", bp?`${bp.name}: ${bp.pts} pts, ${bp.by[0].length} first choice${bp.by[0].length===1?"":"s"}`:""].filter(Boolean).join(" · ");
   }
 
   // day by day
@@ -785,13 +903,23 @@ function renderOrg(){
   const f=cfg.final||{};
   $("#fStart").innerHTML=opts; $("#fEnd").innerHTML=opts;
   if(f.from) $("#fStart").value=f.from; if(f.to) $("#fEnd").value=f.to; else if(DAYS.length) $("#fEnd").value=DAYS[Math.min(2,DAYS.length-1)];
+  const pl=placeList();
+  $("#fPlace").innerHTML='<option value="">— No place yet —</option>'+pl.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join("");
+  if(f.place&&places[f.place]) $("#fPlace").value=f.place;
+  $("#rmPlace").innerHTML=pl.length?pl.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join(""):'<option value="">No places yet</option>';
   const ans=answered();
   $("#rmFam").innerHTML=ans.length?ans.map(p=>`<option value="${esc(keyOf(p.name))}">${esc(p.name)}</option>`).join(""):'<option value="">No answers yet</option>';
 }
 $("#lockBtn").onclick=async()=>{ const nv=!cfg.locked; await roomRef(room).child("config/locked").set(nv); cfg.locked=nv; toast(nv?"Voting locked 🔒":"Voting reopened"); renderOrg(); };
 $("#finalSet").onclick=async()=>{ let a=$("#fStart").value,b=$("#fEnd").value; if(b<a)[a,b]=[b,a];
-  await roomRef(room).child("config/final").set({from:a,to:b}); toast("Dates pinned 📌"); };
-$("#finalClear").onclick=async()=>{ await roomRef(room).child("config/final").remove(); toast("Pinned dates cleared"); };
+  const pl=$("#fPlace").value; const fin={from:a,to:b}; if(pl) fin.place=pl;
+  await roomRef(room).child("config/final").set(fin); toast("Plan pinned 📌"); };
+$("#rmPlaceBtn").onclick=async()=>{ const id=$("#rmPlace").value; if(!id||!places[id])return;
+  if(await confirmBox("Remove place?",`This removes ${places[id].name} and its pros & cons. Families' rankings skip it.`)){
+    await roomRef(room).child("places/"+id).remove(); await roomRef(room).child("talk/"+id).remove();
+    if(cfg.final&&cfg.final.place===id) await roomRef(room).child("config/final/place").remove();
+    toast("Place removed"); renderOrg(); } };
+$("#finalClear").onclick=async()=>{ await roomRef(room).child("config/final").remove(); toast("Pinned plan cleared"); };
 $("#rmFamBtn").onclick=async()=>{ const k=$("#rmFam").value; if(!k)return; const p=people[k];
   if(await confirmBox("Remove answers?",`This deletes ${p?p.name:"this family"}'s answers. Their name stays in the list.`)){ await roomRef(room).child("people/"+k).remove(); toast("Removed"); renderOrg(); } };
 $("#resetAll").onclick=async()=>{ if(await confirmBox("Reset all answers?","Everyone's answers will be deleted. Settings and family names stay.")){ await roomRef(room).child("people").remove(); toast("All answers cleared"); renderOrg(); } };

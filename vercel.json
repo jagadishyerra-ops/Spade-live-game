@@ -1,0 +1,10 @@
+{
+  "cleanUrls": true,
+  "rewrites": [
+    {
+      "source": "/",
+      "missing": [{ "type": "host", "value": "spade-live-game.*" }],
+      "destination": "/planner.html"
+    }
+  ]
+}

@@ -2258,7 +2258,10 @@ function loadManageList(){
   box.innerHTML = '<p class="sub">Loading…</p>';
   db.ref('games').once('value').then(snap => {
     const val = snap.val() || {};
-    const entries = Object.keys(val).map(code => {
+    const entries = Object.keys(val)
+      // Trip-planner polls share this path; keep them out of the game room list.
+      .filter(code => !(val[code] && val[code].phase === 'trip-poll') && !/^(poll-|trip-)/.test(code))
+      .map(code => {
       const g = val[code];
       const players = g.players ? (Array.isArray(g.players) ? g.players : Object.values(g.players)) : [];
       return {

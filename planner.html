@@ -254,6 +254,11 @@
         <input id="sTitle" type="text" maxlength="40" placeholder="e.g. Mountaineers Christmas Trip">
       </div>
       <div class="field">
+        <label class="lbl" for="sCode">Poll code <span id="sCodeOpt" style="text-transform:none;letter-spacing:0;color:var(--muted)">(optional)</span></label>
+        <input id="sCode" type="text" maxlength="8" placeholder="e.g. XMAS26" autocapitalize="characters" style="text-transform:uppercase;font-family:ui-monospace,Menlo,monospace;letter-spacing:2px">
+        <div class="note" id="sCodeNote">What people type to join. 4–8 letters or numbers. Leave blank and we'll make one.</div>
+      </div>
+      <div class="field">
         <label class="lbl">Theme</label>
         <div class="themes" id="sThemes"></div>
       </div>
@@ -594,12 +599,29 @@ $("#newBtn").onclick=()=>{
   $("#copyField").classList.toggle("hidden",!myPolls().length);
   $("#sCopy").innerHTML='<option value="">— Blank —</option>'+myPolls().map(p=>`<option value="${esc(p.code)}">${esc(p.title)}</option>`).join("");
   $("#sTitle").value=""; sTheme="trip"; sFams=[]; $("#sStart").value=""; $("#sEnd").value=""; $("#sPin").value="";
-  $("#pinField").classList.remove("hidden"); $("#orgExtras").classList.add("hidden"); $("#setupErr").classList.add("hidden");
+  $("#sCode").value=""; $("#sCodeOpt").textContent="(optional)"; $("#sCodeNote").textContent="What people type to join. 4–8 letters or numbers. Leave blank and we'll make one.";
+  $("#sCode").disabled=false; $("#pinField").classList.remove("hidden"); $("#orgExtras").classList.add("hidden"); $("#setupErr").classList.add("hidden");
   $("#hk").textContent="Family Trip Planner"; $("#htitle").textContent="＋ New poll"; $("#hsub").textContent="Set it up in a minute";
   renderSetupBits(); show("vSetup");
 };
 $("#setupCancel").onclick=()=>{ if(editing&&room){ renderRoom(); show("vRoom"); } else goHome(); };
 
+function codeProblem(c){
+  if(!c) return "";
+  if(c.length<4) return "Code needs at least 4 letters or numbers.";
+  if(c===LEGACY.code) return "That code is taken. Try another.";
+  return "";
+}
+async function codeTaken(c){ return (await roomRef(c).once("value")).exists(); }
+async function moveRoom(from,to){
+  const data=(await roomRef(from).once("value")).val();
+  if(!data) throw new Error("poll not found");
+  data.lastAccessed=Date.now(); data.phase="trip-poll";
+  await roomRef(to).set(data);
+  await roomRef(from).remove();
+  for(const k of ["pin","draft","tab"]){ const v=load(`tp:${k}:${from}`,null); if(v!=null) store(`tp:${k}:${to}`,v); try{localStorage.removeItem(`tp:${k}:${from}`);}catch(e){} }
+  store("tp:myPolls",myPolls().filter(p=>p.code!==from));
+}
 function setupErr(m){$("#setupErr").textContent=m;$("#setupErr").classList.remove("hidden");}
 function genCode(title){
   const A="ABCDEFGHJKLMNPQRSTUVWXYZ", D="23456789";
@@ -610,6 +632,8 @@ function genCode(title){
 $("#setupSave").onclick=async()=>{
   $("#setupErr").classList.add("hidden");
   const title=$("#sTitle").value.trim(), start=$("#sStart").value, end=$("#sEnd").value, pin=$("#sPin").value.trim();
+  const want=cleanCode($("#sCode").value); $("#sCode").value=want;
+  if(codeProblem(want)) return setupErr(codeProblem(want));
   if(!title) return setupErr("Add a title.");
   if(!start||!end) return setupErr("Pick the first and last day.");
   if(end<start) return setupErr("Last day is before the first day.");
@@ -623,11 +647,18 @@ $("#setupSave").onclick=async()=>{
       for(const f of gone) await deleteFamilyData(f);
       await roomRef(room).child("config").update({title,theme:sTheme,start,end,families:sFams});
       await roomRef(room).update({lastAccessed:Date.now(),phase:"trip-poll"});
+      if(want && want!==room && room!==LEGACY.code){
+        if(await codeTaken(want)){ btn.disabled=false; return setupErr(`${want} is already taken. Try another code.`); }
+        if(!await confirmBox(`Change code to ${want}?`,`The old code ${room} and its link will stop working. Re-share the new link in your group.`)){ btn.disabled=false; return; }
+        const from=room; leaveRoom(); await moveRoom(from,want);
+        toast(`Code changed to ${want} ✓`); btn.disabled=false; editing=false; go(want); return;
+      }
       toast("Settings saved ✓"); renderRoom(); show("vRoom");
     } else {
       if(!/^\d{4}$/.test(pin)) { btn.disabled=false; return setupErr("Pick a 4-digit PIN."); }
       let code, tries=0;
-      do{ code=genCode(title); tries++; } while(tries<6 && (await roomRef(code).child("config").once("value")).exists());
+      if(want){ if(await codeTaken(want)){ btn.disabled=false; return setupErr(`${want} is already taken. Try another code.`); } code=want; }
+      else do{ code=genCode(title); tries++; } while(tries<6 && await codeTaken(code));
       const cfg={title,theme:sTheme,start,end,families:sFams,pinHash:await sha(pin),locked:false,created:Date.now()};
       await roomRef(code).set({phase:"trip-poll",lastAccessed:Date.now(),config:cfg});
       store("tp:pin:"+code,pin); rememberPoll(code,cfg);
@@ -685,7 +716,7 @@ async function checkOrg(){ const sp=load("tp:pin:"+room,null); isOrg=!cfg.pinHas
 function renderHeader(){
   const t=THEMES[cfg.theme]||THEMES.trip; applyTheme(cfg.theme);
   $("#hk").textContent="Family Trip Planner"; $("#htitle").textContent=`${t.e} ${cfg.title}`;
-  $("#hsub").textContent=rangeText(cfg.start,cfg.end);
+  $("#hsub").textContent=`${rangeText(cfg.start,cfg.end)} · Code ${room}`;
   document.title=`${cfg.title} – Pick Your Dates`;
   const f=cfg.final;
   const fp=f&&f.place&&places[f.place]?places[f.place].name:"";
@@ -954,6 +985,8 @@ $("#pinIn").addEventListener("keydown",e=>{if(e.key==="Enter")$("#pinOk").click(
 function openEdit(){
   editing=true; $("#setupHead").textContent="Poll settings"; $("#setupSave").textContent="Save settings";
   $("#copyField").classList.add("hidden"); $("#pinField").classList.add("hidden"); $("#setupErr").classList.add("hidden");
+  $("#sCode").value=room; $("#sCode").disabled=room===LEGACY.code; $("#sCodeOpt").textContent="";
+  $("#sCodeNote").textContent=room===LEGACY.code?"This older poll's code can't be changed.":"Changing it moves the poll to the new code. The old link and code will stop working, so re-share the new one.";
   $("#sTitle").value=cfg.title; sTheme=cfg.theme||"trip"; sFams=[...famList()]; $("#sStart").value=cfg.start; $("#sEnd").value=cfg.end;
   $("#orgExtras").classList.remove("hidden"); renderSetupBits(); renderOrg(); show("vSetup");
 }

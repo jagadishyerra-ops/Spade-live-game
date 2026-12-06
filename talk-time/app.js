@@ -46,6 +46,7 @@ function ref(col, id) {
 async function save(col, id, obj) {
   if (col === 'settings') S.settings = obj; else S[col][id] = obj;
   rerender();
+  if (mode === 'sb') return sbSave(col, id, obj);
   if (mode !== 'db') return persistLocal();
   if (col === 'priv' && !uid) return;
   try { await ref(col, id).set(obj); }
@@ -53,6 +54,7 @@ async function save(col, id, obj) {
 }
 async function remove(col, id) {
   delete S[col][id]; rerender();
+  if (mode === 'sb') { const {error} = await sb.from('items').delete().match({family_id:fam.id, col, id}); if (error) toast('Could not delete. Try again.'); return; }
   if (mode !== 'db') return persistLocal();
   try { await ref(col, id).delete(); } catch (e) { toast('Could not delete. Try again.'); }
 }
@@ -144,12 +146,13 @@ function paintLeader() {
   $('#leaderSeg').innerHTML = [a, b].map(p => `<button data-act="leader" data-v="${esc(p)}" aria-pressed="${p === leader}">${esc(p)}</button>`).join('');
 }
 function rerender() { if (view.name === 'home') renderHome(); else if (view.name === 'profile') renderProfile(view.kid, view.tab); else if (view.name === 'board' && !dlg.open && Q && Q.mode !== 'choose') renderBoard(); }
-function syncText() { return view.status || (mode === 'db' ? 'Saved to your shared Talk Time. Share this page with your partner so you both see the same kids, notes and quests.' : 'Saved on this device only.'); }
+function syncText() { if (mode === 'sb' && fam) return view.status || `Synced for ${fam.name}. Your partner can join with invite code ${fam.invite_code}.`; return view.status || (mode === 'db' ? 'Saved to your shared Talk Time. Share this page with your partner so you both see the same kids, notes and quests.' : 'Saved on this device only.'); }
 function kidsSorted() { return list('kids').sort((a, b) => (a.created || 0) - (b.created || 0)); }
 function renderHome() {
   view = {name:'home', status:view.status};
   const kids = kidsSorted();
   let h = `<p class="status" id="syncline">${esc(syncText())}</p>`;
+  if (mode === 'sb' && localHasData() && !lsGet('tt_moved', false)) h += `<div class="handoff" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span style="flex:1;min-width:200px"><strong>This device has Talk Time data saved before you signed in.</strong> Move it into your family so it syncs everywhere?</span><button class="btn" data-act="movelocal">Move it</button><button class="btn ghost sm" data-act="dismissmove">Not now</button></div>`;
   if (!kids.length) {
     h += `<section class="hero"><div><h2>Find what lights them up.</h2><p>Fifteen minutes a day of real talk, built to discover your kid’s passions and grow them into learning.</p>
       <ul><li><strong>Talk time:</strong> one card at a time, read aloud, then the screen dims so you can just talk.</li><li><strong>Passion map:</strong> every card, wonder, note and quest feeds a map of what they love, across 12 areas.</li><li><strong>Spark Quests:</strong> week-long mini-projects with reading, math and making built in. They pick, you guide.</li><li><strong>Wonders:</strong> questions you can’t answer get saved and explored together.</li></ul>
@@ -268,7 +271,9 @@ function settingsForm() {
   <div class="f" style="font-weight:800">Voice<div class="chips" id="voiceC"></div></div>
   <button type="button" class="btn ghost sm" data-act="trysay" style="align-self:flex-start">Try it</button>
   <p class="empty" style="font-size:14px">✦ marks the most natural voices. For a warmer voice on iPhone or iPad: Settings › Accessibility › Spoken Content › Voices › English, then download an Enhanced or Premium voice such as Ava or Zoe. It will show up here.</p>
-  <p class="empty" style="font-size:14px">${esc(mode === 'db' ? 'Kids, notes, quests and wonders are shared with anyone you share this page with. Private notes stay with the grown-up who wrote them and are never sent to Claude.' : 'Everything is saved on this device only.')}</p>
+  ${mode === 'sb' && fam ? `<div class="panel" style="background:#f1f7ff;padding:16px"><p style="margin:0 0 6px"><strong>${esc(fam.name)}</strong> · signed in as ${esc(user && user.email || '')}</p><p style="margin:0 0 10px">Invite code for your partner: <strong style="font-size:22px;letter-spacing:2px">${esc(fam.invite_code)}</strong></p><div class="acts" style="justify-content:flex-start">${localHasData() ? '<button type="button" class="btn ghost sm" data-act="movelocal">Move this device’s data into the family</button>' : ''}<button type="button" class="btn ghost sm" data-act="signout">Sign out</button></div></div>` : ''}
+  ${mode === 'local' && sb ? `<div class="panel" style="background:#f1f7ff;padding:16px"><p style="margin:0 0 10px">You’re using Talk Time on this device only.</p><button type="button" class="btn sm" data-act="gosignin">Sign in to sync with your family</button></div>` : ''}
+  <p class="empty" style="font-size:14px">${esc(mode === 'sb' ? 'Kids, notes, quests and wonders sync to everyone in your family. Private notes stay with the grown-up who wrote them.' : mode === 'db' ? 'Kids, notes, quests and wonders are shared with anyone you share this page with. Private notes stay with the grown-up who wrote them and are never sent to Claude.' : 'Everything is saved on this device only.')}</p>
   <div class="acts"><button type="button" class="btn ghost" data-act="close">Cancel</button><button type="button" class="btn" data-act="savesettings">Save</button></div>`);
   paintVoices();
 }
@@ -649,6 +654,16 @@ document.addEventListener('click', e => {
       const note = {kind:'note', kid:id, by:leader, at:Date.now(), mood, topics:[...new Set(topics)], text, session:T ? T.sid : null};
       closeDlg(); save(priv && (mode !== 'db' || uid) ? 'priv' : 'notes', newId(), note); closeStage(); toast('Note saved.'); break; }
     case 'mic': startMic(b); break;
+    case 'sendcode': sendCode(b); break;
+    case 'verifycode': verifyCode(b); break;
+    case 'authback': renderAuth(); break;
+    case 'skipauth': lsSet('tt_skipauth', true); startLocal(); break;
+    case 'gosignin': closeDlg(); lsSet('tt_skipauth', false); S.kids = {}; for (const c of COLS) S[c] = {}; renderAuth(); break;
+    case 'mkfam': makeFamily(b); break;
+    case 'joinfam': joinFamily(b); break;
+    case 'movelocal': closeDlg(); moveLocal(); break;
+    case 'dismissmove': lsSet('tt_moved', true); renderHome(); break;
+    case 'signout': closeDlg(); sb.auth.signOut().finally(() => location.reload()); break;
     case 'wonder': if (view.name === 'session' && T) { stopSpeak(); wake(); wonderForm(T.kid.id); } else wonderForm(id); break;
     case 'savewonder': { const t = $('#wonA').value.trim(); if (!t) { toast('Write the question first.'); break; }
       closeDlg(); save('wonders', newId(), {kid:id, by:leader, at:Date.now(), text:t, status:'open', doms:classify(t).slice(0, 2)}); toast('Saved to the wonder list.'); break; }
@@ -686,7 +701,100 @@ document.addEventListener('keydown', e => {
 dlg.addEventListener('close', () => stopMic());
 
 /* ======================= start ======================= */
-loadLocal(); paintLeader(); renderHome();
+const SB_URL = 'https://bbyyvudoiacedactroyh.supabase.co', SB_KEY = 'sb_publishable_kOpz5pF9gac1KmcpdDGqow_zrYT6mcF';
+let sb = null, fam = null, user = null;
+function localHasData() { const st = lsGet('tt_store', null); return !!(st && st.kids && Object.keys(st.kids).length); }
+function startLocal() { mode = 'local'; for (const c of COLS) S[c] = {}; loadLocal(); paintLeader(); renderHome(); }
+function authShell(inner) { view = {name:'auth'}; $('#app').innerHTML = `<section class="hero"><div>${inner}</div><div>${pipSVG(3, 3)}</div></section>`; }
+function renderAuth() {
+  authShell(`<h2>Welcome to Talk Time</h2><p>Sign in so your kids, notes and quests are saved safely and shared with your partner on any device.</p>
+    <label class="f" style="max-width:420px">Your email<input type="text" id="auEmail" inputmode="email" autocomplete="email" placeholder="you@example.com"></label>
+    <div class="acts" style="justify-content:flex-start;margin-top:12px"><button class="btn" data-act="sendcode">Email me a sign-in link</button><button class="btn ghost" data-act="skipauth">Use on this device only</button></div>`);
+}
+async function sendCode(b) {
+  const email = ($('#auEmail').value || '').trim(); if (!/^\S+@\S+\.\S+$/.test(email)) { toast('Enter a valid email.'); return; }
+  b.disabled = true; b.innerHTML = '<span class="spin"></span> Sending…';
+  const {error} = await sb.auth.signInWithOtp({email, options:{emailRedirectTo:location.origin + location.pathname, shouldCreateUser:true}});
+  if (error) { b.disabled = false; b.textContent = 'Email me a sign-in link'; toast(/rate/i.test(error.message) ? 'Too many emails sent. Wait a few minutes and try again.' : 'Couldn’t send the email. Try again.'); return; }
+  authShell(`<h2>Check your email</h2><p>We sent a sign-in email to <strong>${esc(email)}</strong>. Open it <strong>on this device</strong> and tap the link.</p>
+    <p class="empty">If the email shows a 6-digit code instead, type it here:</p>
+    <label class="f" style="max-width:260px">Code<input type="text" id="auCode" inputmode="numeric" maxlength="10" autocomplete="one-time-code"></label>
+    <div class="acts" style="justify-content:flex-start;margin-top:12px"><button class="btn" data-act="verifycode" data-v="${esc(email)}">Sign in</button><button class="btn ghost" data-act="authback">Use a different email</button></div>`);
+}
+async function verifyCode(b) {
+  const token = ($('#auCode').value || '').replace(/\s/g, ''); if (!token) { toast('Enter the code from the email.'); return; }
+  b.disabled = true;
+  const {error} = await sb.auth.verifyOtp({email:b.dataset.v, token, type:'email'});
+  if (error) { b.disabled = false; toast('That code didn’t work. Check it or request a new email.'); }
+}
+function renderFamilySetup() {
+  authShell(`<h2>Set up your family</h2><p>Start a family space, or join the one your partner already made.</p>
+    <div class="grid2" style="margin-top:8px"><div class="panel" style="background:#f5f9ff"><h3>Start our family</h3><label class="f">Family name<input type="text" id="famName" maxlength="60" placeholder="The Yerra family"></label><button class="btn" data-act="mkfam" style="margin-top:12px">Create</button></div>
+    <div class="panel" style="background:#f5f9ff"><h3>Join my partner</h3><label class="f">Invite code<input type="text" id="famCode" maxlength="6" placeholder="ABC123" style="text-transform:uppercase;letter-spacing:3px"></label><button class="btn" data-act="joinfam" style="margin-top:12px">Join</button></div></div>
+    <p class="empty" style="margin-top:12px">Signed in as ${esc(user && user.email || '')}. <button class="btn ghost sm" data-act="signout">Sign out</button></p>`);
+}
+async function makeFamily(b) {
+  b.disabled = true; const {data, error} = await sb.rpc('create_family', {p_name:($('#famName').value || '').trim()});
+  if (error || !data || !data.length) { b.disabled = false; toast('Couldn’t create the family. Try again.'); return; }
+  await afterSignIn();
+}
+async function joinFamily(b) {
+  const code = ($('#famCode').value || '').trim().toUpperCase(); if (code.length < 6) { toast('Enter the 6-character code.'); return; }
+  b.disabled = true; const {error} = await sb.rpc('join_family', {p_code:code});
+  if (error) { b.disabled = false; toast(/not found/i.test(error.message) ? 'That invite code wasn’t found.' : 'Couldn’t join. Try again.'); return; }
+  await afterSignIn();
+}
+async function sbSave(col, id, obj) {
+  if (!fam) return;
+  const {error} = await sb.from('items').upsert({family_id:fam.id, col, id, data:obj});
+  if (error) toast('Couldn’t save. Check your connection.');
+}
+async function loadFamily() {
+  for (const c of COLS) S[c] = {};
+  let from = 0; const step = 1000;
+  for (;;) {
+    const {data, error} = await sb.from('items').select('col,id,data').eq('family_id', fam.id).range(from, from + step - 1);
+    if (error) { setStatus('Couldn’t load your family’s data. Check your connection.'); break; }
+    data.forEach(r => { if (r.col === 'settings') S.settings = r.data; else if (S[r.col]) S[r.col][r.id] = r.data; });
+    if (data.length < step) break; from += step;
+  }
+}
+let sbChan = null;
+function subscribeSb() {
+  if (sbChan) return;
+  sbChan = sb.channel('family-' + fam.id).on('postgres_changes', {event:'*', schema:'public', table:'items', filter:'family_id=eq.' + fam.id}, p => {
+    if (p.eventType === 'DELETE') { const o = p.old || {}; if (o.col && S[o.col]) delete S[o.col][o.id]; }
+    else { const n = p.new || {}; if (n.col === 'settings') { S.settings = n.data; paintLeader(); } else if (S[n.col]) S[n.col][n.id] = n.data; }
+    rerender();
+  }).subscribe();
+}
+async function afterSignIn() {
+  const {data, error} = await sb.from('family_members').select('family_id, families(id,name,invite_code)').eq('user_id', user.id).limit(1);
+  if (error) { authShell('<h2>Can’t reach Talk Time</h2><p>Check your connection and reload the page.</p>'); return; }
+  if (!data.length || !data[0].families) { renderFamilySetup(); return; }
+  fam = data[0].families; mode = 'sb'; view = {name:'home'};
+  $('#app').innerHTML = '<p class="status">Loading your family…</p>';
+  await loadFamily(); subscribeSb(); paintLeader(); renderHome();
+}
+async function moveLocal() {
+  const st = lsGet('tt_store', null); if (!st || !fam) return;
+  const rows = []; for (const c of COLS) for (const [id, d] of Object.entries(st[c] || {})) rows.push({family_id:fam.id, col:c, id, data:d});
+  if (st.settings) rows.push({family_id:fam.id, col:'settings', id:'settings', data:st.settings});
+  toast('Moving ' + rows.length + ' items…');
+  for (let i = 0; i < rows.length; i += 200) { const {error} = await sb.from('items').upsert(rows.slice(i, i + 200)); if (error) { toast('Some items didn’t move. Try again.'); return; } }
+  lsSet('tt_moved', true); await loadFamily(); renderHome(); toast('Done. Everything now syncs with your family.');
+}
+async function initSb() {
+  sb = window.supabase.createClient(SB_URL, SB_KEY, {auth:{persistSession:true, autoRefreshToken:true, detectSessionInUrl:true}});
+  $('#app').innerHTML = '<p class="status">Loading…</p>';
+  sb.auth.onAuthStateChange((ev, s) => { if (s && s.user && !user) { user = s.user; setTimeout(afterSignIn, 0); } });
+  const {data:{session}} = await sb.auth.getSession();
+  if (session) { if (!user) { user = session.user; afterSignIn(); } return; }
+  if (lsGet('tt_skipauth', false)) { startLocal(); return; }
+  renderAuth();
+}
+if (window.supabase && !window.claude) { paintLeader(); initSb().catch(() => startLocal()); }
+else { loadLocal(); paintLeader(); renderHome(); }
 (async () => {
   const [d, u, t, dc, sm] = await Promise.all([use('db'), use('user'), use('tts'), use('dictation'), use('sample')]);
   tts = t; dict = dc; ai = sm;

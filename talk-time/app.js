@@ -265,8 +265,12 @@ function settingsForm() {
   <label class="f">First grown-up<input type="text" id="p1" value="${esc(a)}" maxlength="20"></label>
   <label class="f">Second grown-up<input type="text" id="p2" value="${esc(b)}" maxlength="20"></label>
   <label class="chk"><input type="checkbox" id="rd" ${readAloud ? 'checked' : ''}> Read cards and answers out loud</label>
+  <div class="f" style="font-weight:800">Voice<div class="chips" id="voiceC"></div></div>
+  <button type="button" class="btn ghost sm" data-act="trysay" style="align-self:flex-start">Try it</button>
+  <p class="empty" style="font-size:14px">✦ marks the most natural voices. For a warmer voice on iPhone or iPad: Settings › Accessibility › Spoken Content › Voices › English, then download an Enhanced or Premium voice such as Ava or Zoe. It will show up here.</p>
   <p class="empty" style="font-size:14px">${esc(mode === 'db' ? 'Kids, notes, quests and wonders are shared with anyone you share this page with. Private notes stay with the grown-up who wrote them and are never sent to Claude.' : 'Everything is saved on this device only.')}</p>
   <div class="acts"><button type="button" class="btn ghost" data-act="close">Cancel</button><button type="button" class="btn" data-act="savesettings">Save</button></div>`);
+  paintVoices();
 }
 function confirmBox(msg, act, id, yes) { openDlg(`<h2>Are you sure?</h2><p>${esc(msg)}</p><div class="acts"><button type="button" class="btn ghost" data-act="close">Keep</button><button type="button" class="btn" data-act="${act}" data-id="${esc(id)}">${esc(yes || 'Remove')}</button></div>`); }
 function wonderForm(kidId) {
@@ -302,12 +306,53 @@ function noteForm(kidId) {
 }
 
 /* ======================= voice ======================= */
-async function speak(text) {
-  if (!readAloud) return;
-  if (tts) { try { await tts.speak(text, {rate:0.95}); return; } catch (e) { if (e && e.code === 'not_granted') tts = null; else return; } }
-  if ('speechSynthesis' in window) {
-    try { await new Promise(res => { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.rate = 0.92; u.onend = res; u.onerror = res; speechSynthesis.speak(u); setTimeout(res, 20000); }); } catch (e) {}
+/* Voice: Claude voices where offered, otherwise the most natural voice this device has */
+const CLAUDE_VOICES = [['rounded','Rounded'],['buttery','Buttery'],['airy','Airy'],['glassy','Glassy']];
+let voicePref = lsGet('tt_voice', null);
+function webVoices() { try { return ('speechSynthesis' in window) ? speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang)) : []; } catch (e) { return []; } }
+function rankVoice(v) {
+  const n = v.name; let s = 0;
+  if (/novelty|compact|eloquence|espeak|fred|albert|bad news|bahh|bells|boing|bubbles|cellos|deranged|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|junior|ralph|kathy|grandma|grandpa|rocko|shelley|flo|eddy|reed|sandy/i.test(n)) s -= 200;
+  if (/natural|neural/i.test(n)) s += 60; if (/online/i.test(n)) s += 20;
+  if (/premium/i.test(n)) s += 55; if (/enhanced/i.test(n)) s += 45; if (/siri/i.test(n)) s += 40;
+  if (/google/i.test(n)) s += 30;
+  if (/\b(ava|zoe|samantha|allison|susan|evan|nathan|joelle|noelle|jenny|aria|michelle|emma|serena|karen|moira|tessa|libby|sonia)\b/i.test(n)) s += 15;
+  if (/en[-_]US/i.test(v.lang)) s += 6; else if (/en[-_](GB|AU|IE|CA)/i.test(v.lang)) s += 3;
+  if (v.localService === false) s += 2;
+  return s;
+}
+function rankedVoices() { return webVoices().filter(v => rankVoice(v) > -100).sort((a, b) => rankVoice(b) - rankVoice(a)); }
+function pickWebVoice() {
+  const vs = rankedVoices();
+  if (voicePref && voicePref.kind === 'web') { const v = vs.find(x => x.name === voicePref.name); if (v) return v; }
+  return vs[0] || null;
+}
+function useClaudeVoice() { return !!tts && (!voicePref || voicePref.kind === 'claude'); }
+async function speakWeb(text) {
+  if (!('speechSynthesis' in window)) return;
+  try { await new Promise(res => { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text), v = pickWebVoice();
+    if (v) { u.voice = v; u.lang = v.lang; }
+    u.rate = 0.96; u.pitch = 1.05; u.onend = res; u.onerror = res; speechSynthesis.speak(u); setTimeout(res, 25000); }); } catch (e) {}
+}
+async function speak(text, force) {
+  if (!readAloud && !force) return;
+  if (useClaudeVoice()) {
+    try { await tts.speak(text, {rate:0.97, voice:(voicePref && voicePref.kind === 'claude') ? voicePref.name : 'rounded'}); return; }
+    catch (e) { if (e && e.code === 'not_granted') tts = null; else return; }
   }
+  await speakWeb(text);
+}
+try { if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = () => { if (dlg.open && $('#voiceC')) paintVoices(); }; } catch (e) {}
+function voiceChoices() {
+  const out = [];
+  if (tts) CLAUDE_VOICES.forEach(([id, l]) => out.push({kind:'claude', name:id, label:'Claude: ' + l}));
+  rankedVoices().slice(0, 8).forEach(v => out.push({kind:'web', name:v.name, label:v.name.replace(/\s*\(.*?\)\s*/g, ' ').replace(/Microsoft |Google /, '').trim() + (/premium|enhanced|natural|neural|siri/i.test(v.name) ? ' ✦' : '')}));
+  return out;
+}
+function currentVoiceKey() { if (voicePref) return voicePref.kind + ':' + voicePref.name; if (tts) return 'claude:rounded'; const v = pickWebVoice(); return v ? 'web:' + v.name : ''; }
+function paintVoices() {
+  const el = $('#voiceC'); if (!el) return; const cur = el.dataset.sel || currentVoiceKey(), ch = voiceChoices();
+  el.innerHTML = ch.length ? ch.map(c => `<button type="button" data-act="voice" data-k="${esc(c.kind)}" data-v="${esc(c.name)}" aria-pressed="${cur === c.kind + ':' + c.name}">${esc(c.label)}</button>`).join('') : '<span class="empty">This browser has no voices to choose from.</span>';
 }
 function stopSpeak() { try { tts && tts.stop(); } catch (e) {} try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) {} }
 let micTarget = null, micBtn = null;
@@ -556,7 +601,12 @@ document.addEventListener('click', e => {
   switch (a) {
     case 'leader': leader = b.dataset.v; lsSet('tt_leader', leader); paintLeader(); rerender(); break;
     case 'settings': settingsForm(); break;
+    case 'voice': { const el = $('#voiceC'); el.dataset.sel = b.dataset.k + ':' + b.dataset.v; el.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); break; }
+    case 'trysay': { const el = $('#voiceC'), prev = voicePref; const sel = el && el.dataset.sel;
+      if (sel) { const i = sel.indexOf(':'); voicePref = {kind:sel.slice(0, i), name:sel.slice(i + 1)}; }
+      speak('Hi there! Ready for talk time? Let’s flip the first card and see what we get.', true).finally(() => { voicePref = prev; }); break; }
     case 'savesettings': { const p = [$('#p1').value.trim() || 'Dad', $('#p2').value.trim() || 'Mom']; readAloud = $('#rd').checked; lsSet('tt_read', readAloud);
+      { const sel = ($('#voiceC') || {dataset:{}}).dataset.sel; if (sel) { const i = sel.indexOf(':'); voicePref = {kind:sel.slice(0, i), name:sel.slice(i + 1)}; lsSet('tt_voice', voicePref); } }
       if (p[0] === p[1]) { toast('Give the two grown-ups different names.'); break; }
       closeDlg(); if (p.join() !== parents().join()) save('settings', 'settings', {parents:p}); paintLeader(); rerender(); break; }
     case 'addkid': kidForm(null); break;

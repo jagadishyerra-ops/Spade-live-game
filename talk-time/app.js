@@ -1,0 +1,647 @@
+{
+/* ======================= basics ======================= */
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+const use = n => (window.claude && typeof window.claude.use === 'function') ? window.claude.use(n).catch(() => null) : Promise.resolve(null);
+const DAY = 864e5;
+
+const DOMAINS = window.TT_DOMAINS || [];
+const DOM = Object.fromEntries(DOMAINS.map(d => [d.id, d]));
+const KW = DOMAINS.map(d => [d.id, d.kw.split(',').map(w => w.trim()).filter(Boolean)]);
+function classify(text) {
+  const t = ' ' + String(text || '').toLowerCase().replace(/[^a-z ]/g, ' ') + ' ', hits = {};
+  for (const [id, words] of KW) for (const w of words) if (t.includes(' ' + w + ' ') || t.includes(' ' + w + 's ')) hits[id] = (hits[id] || 0) + 1;
+  return Object.entries(hits).sort((a, b) => b[1] - a[1]).map(x => x[0]);
+}
+const CARDS = (window.TT_CARDS || []).map(([id, bands, type, text, nudges]) => ({id, bands, type, text, nudges, dom: classify(text)[0] || null}))
+  .concat((window.TT_SPARKS || []).map(([id, bands, type, text, dom]) => ({id, bands, type, text, dom, spark:true})));
+const TYPES = Object.assign({spark:'Spark', qcheck:'Quest check-in'}, window.TT_TYPES || {});
+const NUDGES = Object.assign({spark:['Get curious with them. Don’t lecture.', 'Ask: how could we find out?', 'Watch their face. Did it light up?'], qcheck:['Celebrate the effort, not the result.', 'Ask: what surprised you?']}, window.TT_NUDGES || {});
+const QUESTS = window.TT_QUESTS || [], SKILLS = window.TT_SKILLS || {}, STAGES = window.TT_STAGES || {};
+const STAGECOL = {explore:'#3d7bfd', try:'#e88a00', make:'#e0479b', teach:'#2f9a5e'};
+const TCOL = {warm:'#e88a00',imag:'#3d7bfd',refl:'#e8434a',story:'#159e8f',game:'#e0479b',askp:'#7a4fe0',find:'#2f9a5e',gold:'#b07c00',close:'#6d5a78',teach:'#0e7490',wond:'#4f46e5',wcheck:'#4f46e5',spark:'#d9480f',qcheck:'#2f9a5e'};
+const KCOLS = ['#ff5a5f','#3d7bfd','#2f9a5e','#e88a00','#7a4fe0','#e0479b'];
+const MOODS = [['lit','Lit up','#ffc23d'],['happy','Happy','#3fa66b'],['ok','Okay','#9db4c0'],['quiet','Quiet','#7a6a86'],['upset','Upset','#e8434a']];
+const TOPICS = ['Friends','School','Family','Feelings','Worries','Dreams','Animals','Nature','Space','Science','Building','Art','Music','Books','Numbers','Sports','Games','Cooking','Funny','Fairness'];
+const TOPIC_DOM = window.TT_TOPIC_DOMAIN || {};
+const HOW = ['Looked it up','Library book','Experiment','Asked someone','Went to see it','Asked Claude'];
+const BANDN = {s:'Ages 3–5', m:'Ages 6–8', l:'Ages 9–11'};
+const COLS = ['kids','sessions','notes','memories','priv','wonders','quests','reports'];
+
+const S = {kids:{}, sessions:{}, notes:{}, memories:{}, priv:{}, wonders:{}, quests:{}, reports:{}, settings:{parents:['Dad','Mom']}};
+let db = null, uid = null, mode = 'local', tts = null, dict = null, ai = null, reached = false, view = {name:'home'};
+let leader = lsGet('tt_leader', 'Dad'), readAloud = lsGet('tt_read', true);
+
+/* ======================= storage ======================= */
+function loadLocal() { const st = lsGet('tt_store', null); if (st) { for (const c of COLS) S[c] = st[c] || {}; if (st.settings) S.settings = st.settings; } }
+function persistLocal() { if (mode !== 'local') return; const o = {settings:S.settings}; for (const c of COLS) o[c] = S[c]; lsSet('tt_store', o); }
+function ref(col, id) {
+  if (col === 'priv') return db.collection('data/users/' + uid).doc(id);
+  if (col === 'settings') return db.doc('family/settings');
+  return db.collection(col).doc(id);
+}
+async function save(col, id, obj) {
+  if (col === 'settings') S.settings = obj; else S[col][id] = obj;
+  rerender();
+  if (mode !== 'db') return persistLocal();
+  if (col === 'priv' && !uid) return;
+  try { await ref(col, id).set(obj); }
+  catch (e) { toast(e && e.code === 'quota_exceeded' ? 'Storage is full. Delete some old notes.' : 'Could not save. Check your connection.'); }
+}
+async function remove(col, id) {
+  delete S[col][id]; rerender();
+  if (mode !== 'db') return persistLocal();
+  try { await ref(col, id).delete(); } catch (e) { toast('Could not delete. Try again.'); }
+}
+function subscribe() {
+  const timer = setTimeout(() => { if (!reached) setStatus('Can’t reach your saved data yet.'); }, 10000);
+  for (const col of COLS.filter(c => c !== 'priv')) {
+    db.collection(col).onSnapshot(snap => {
+      S[col] = {}; snap.docs.forEach(d => { S[col][d.id] = d.data(); });
+      if (!snap.metadata.fromCache && !reached) { reached = true; clearTimeout(timer); }
+      rerender();
+    }, () => { reached = true; clearTimeout(timer); setStatus('Lost the connection to saved data.'); });
+  }
+  if (uid) db.collection('data/users/' + uid).onSnapshot(snap => { S.priv = {}; snap.docs.forEach(d => { S.priv[d.id] = d.data(); }); rerender(); }, () => {});
+  db.doc('family/settings').onSnapshot(s => { if (s.exists) { S.settings = s.data(); paintLeader(); rerender(); } }, () => {});
+}
+
+/* ======================= helpers ======================= */
+function ageOf(k) { if (!k || !k.born) return 6; const [y, m] = k.born.split('-').map(Number); const n = new Date(); let a = n.getFullYear() - y; if (n.getMonth() + 1 < m) a--; return Math.max(0, a); }
+function bandOf(k) { const a = ageOf(k); return a < 6 ? 's' : a < 9 ? 'm' : 'l'; }
+function list(col, kidId) { return Object.entries(S[col]).map(([id, v]) => ({...v, id})).filter(v => !kidId || v.kid === kidId); }
+function kidSessions(id) { return list('sessions', id).sort((a, b) => b.at - a.at); }
+function autoLevel(k) { const base = {s:3, m:2, l:1}[bandOf(k)]; return Math.max(1, base - Math.floor(kidSessions(k.id).length / 20)); }
+function levelOf(k) { return [1,2,3].includes(k.sparkle) ? k.sparkle : autoLevel(k); }
+function startOfDay(ts) { const d = new Date(ts); d.setHours(0,0,0,0); return d.getTime(); }
+function ago(ts) { if (!ts) return 'never yet'; const d = Math.round((startOfDay(Date.now()) - startOfDay(ts)) / DAY); return d <= 0 ? 'today' : d === 1 ? 'yesterday' : d + ' days ago'; }
+function dateStr(ts) { return new Date(ts).toLocaleDateString(undefined, {month:'short', day:'numeric', year:'numeric'}); }
+function monthKey(ts) { const d = new Date(ts); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); }
+function parents() { const p = (S.settings && S.settings.parents) || ['Dad','Mom']; return [p[0] || 'Dad', p[1] || 'Mom']; }
+function visibleNotes(kidId) {
+  const shared = list('notes', kidId).map(n => ({...n, col:'notes'}));
+  const mine = list('priv', kidId).filter(n => n.kind === 'note' && n.by === leader).map(n => ({...n, col:'priv'}));
+  return shared.concat(mine).sort((a, b) => b.at - a.at);
+}
+function activeQuest(kidId) { return list('quests', kidId).filter(q => q.status === 'active').sort((a, b) => b.at - a.at)[0] || null; }
+function openWonders(id) { return list('wonders', id).filter(w => w.status !== 'found').sort((a, b) => b.at - a.at); }
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => { t.style.display = 'none'; }, 3200); }
+function setStatus(msg) { view.status = msg; const s = $('#syncline'); if (s) s.textContent = msg; }
+function shuffle(a) { return a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(x => x[1]); }
+
+/* ======================= passion engine ======================= */
+// Every signal adds weight to an interest area, fading with a 45-day half-life.
+function scores(kidId) {
+  const now = Date.now(), out = {};
+  DOMAINS.forEach(d => { out[d.id] = {id:d.id, name:d.name, score:0, recent:0, prior:0, tries:0, lit:0, evidence:[]}; });
+  const add = (dom, w, at, ev) => { const o = out[dom]; if (!o) return; const age = (now - at) / DAY;
+    o.score += w * Math.pow(0.5, age / 45); if (age <= 30) o.recent += w; else if (age <= 60) o.prior += w; if (ev && o.evidence.length < 6) o.evidence.push(ev); };
+  kidSessions(kidId).forEach(s => (s.cards || []).forEach(c => {
+    if (typeof c !== 'object' || !c.dom) return;
+    const sp = c.spark ? 1 : 0.5; out[c.dom] && out[c.dom].tries++;
+    if (c.react === 'lit') { add(c.dom, 3 * sp, s.at, 'Lit up at: ' + (c.text || '')); out[c.dom] && out[c.dom].lit++; }
+    else if (c.react === 'into') add(c.dom, 1.5 * sp, s.at);
+    else if (c.react === 'meh') add(c.dom, -1 * sp, s.at);
+    if (c.secs > 180) add(c.dom, 1, s.at, 'Talked for ' + Math.round(c.secs / 60) + ' min about: ' + (c.text || ''));
+  }));
+  list('wonders', kidId).forEach(w => (w.doms || classify(w.text)).slice(0, 2).forEach(d => add(d, 2, w.at, 'Wondered: ' + w.text)));
+  visibleNotes(kidId).filter(n => n.col === 'notes').forEach(n => {
+    const ds = new Set((n.topics || []).map(t => TOPIC_DOM[t]).filter(Boolean).concat(classify((n.topics || []).join(' ') + ' ' + (n.text || '')).slice(0, 2)));
+    ds.forEach(d => add(d, 1.5, n.at, n.text ? 'Note: ' + n.text.slice(0, 90) : null));
+    (n.seeds || []).forEach(d => add(d, 3, n.at, 'Parent said they already love this'));
+  });
+  list('memories', kidId).forEach(m => classify(m.prompt + ' ' + m.answer).slice(0, 1).forEach(d => add(d, 1, m.at, 'Memory: ' + m.answer)));
+  list('quests', kidId).forEach(q => { add(q.domain, 2, q.at, 'Chose the quest ' + q.title);
+    (q.steps || []).forEach(st => { if (st.done) add(q.domain, 1, st.doneAt || q.at); });
+    if (q.status === 'done') add(q.domain, 4, q.doneAt || q.at, 'Finished the quest ' + q.title); });
+  const arr = Object.values(out).map(o => ({...o, score:Math.max(0, o.score), rising:o.recent - o.prior >= 2 && o.recent >= 3}));
+  return arr.sort((a, b) => b.score - a.score);
+}
+function sparksOf(kidId) {
+  const sc = scores(kidId);
+  return {all:sc, top:sc.filter(s => s.score >= 3).slice(0, 3), rising:sc.filter(s => s.rising).slice(0, 3), fresh:sc.filter(s => s.tries < 2 && s.score < 1)};
+}
+function skillCounts(kidId, since) {
+  const c = {}; list('quests', kidId).forEach(q => (q.steps || []).forEach(st => { if (st.done && (st.doneAt || 0) >= since) (st.skills || []).forEach(s => { c[s] = (c[s] || 0) + 1; }); })); return c;
+}
+
+/* ======================= Pip ======================= */
+function pipSVG(level, leaves) {
+  const lv = Math.max(1, Math.min(5, leaves || 1)); let lf = '';
+  for (let i = 0; i < lv; i++) { const a = lv === 1 ? 20 : -50 + i * (100 / (lv - 1)); lf += `<ellipse cx="100" cy="34" rx="9" ry="20" fill="#3fa66b" transform="rotate(${a} 100 52)"/>`; }
+  return `<svg class="pip b${level}" viewBox="0 0 200 200" aria-hidden="true"><path d="M100 52v18" stroke="#2e7d4f" stroke-width="6" stroke-linecap="round"/>${lf}
+  <ellipse cx="100" cy="186" rx="56" ry="9" fill="rgba(0,0,0,.15)"/><circle cx="100" cy="122" r="62" fill="#ff5a5f"/><path d="M52 104a62 62 0 0 1 96 0" fill="none" stroke="#ff8f86" stroke-width="10" stroke-linecap="round" opacity=".6"/>
+  <circle cx="80" cy="118" r="10" fill="#2b1638"/><circle cx="120" cy="118" r="10" fill="#2b1638"/><circle cx="83" cy="114" r="3.5" fill="#fff"/><circle cx="123" cy="114" r="3.5" fill="#fff"/>
+  <circle cx="66" cy="140" r="8" fill="#ffb3a7"/><circle cx="134" cy="140" r="8" fill="#ffb3a7"/><path d="M88 144q12 12 24 0" fill="none" stroke="#2b1638" stroke-width="5" stroke-linecap="round"/></svg>`;
+}
+
+/* ======================= home ======================= */
+function paintLeader() {
+  const [a, b] = parents(); if (![a, b].includes(leader)) leader = a;
+  $('#leaderSeg').innerHTML = [a, b].map(p => `<button data-act="leader" data-v="${esc(p)}" aria-pressed="${p === leader}">${esc(p)}</button>`).join('');
+}
+function rerender() { if (view.name === 'home') renderHome(); else if (view.name === 'profile') renderProfile(view.kid, view.tab); else if (view.name === 'board' && !dlg.open && Q && Q.mode !== 'choose') renderBoard(); }
+function syncText() { return view.status || (mode === 'db' ? 'Saved to your shared Talk Time. Share this page with your partner so you both see the same kids, notes and quests.' : 'Saved on this device only.'); }
+function kidsSorted() { return list('kids').sort((a, b) => (a.created || 0) - (b.created || 0)); }
+function renderHome() {
+  view = {name:'home', status:view.status};
+  const kids = kidsSorted();
+  let h = `<p class="status" id="syncline">${esc(syncText())}</p>`;
+  if (!kids.length) {
+    h += `<section class="hero"><div><h2>Find what lights them up.</h2><p>Fifteen minutes a day of real talk, built to discover your kid’s passions and grow them into learning.</p>
+      <ul><li><strong>Talk time:</strong> one card at a time, read aloud, then the screen dims so you can just talk.</li><li><strong>Passion map:</strong> every card, wonder, note and quest feeds a map of what they love, across 12 areas.</li><li><strong>Spark Quests:</strong> week-long mini-projects with reading, math and making built in. They pick, you guide.</li><li><strong>Wonders:</strong> questions you can’t answer get saved and explored together.</li></ul>
+      <button class="btn" data-act="addkid" style="font-size:20px;padding:14px 26px">Add your first kid</button></div><div>${pipSVG(3, 3)}</div></section>`;
+  } else {
+    h += `<div class="kids">` + kids.map(k => {
+      const last = kidSessions(k.id)[0], sp = sparksOf(k.id), q = activeQuest(k.id);
+      const top = sp.top[0], rise = sp.rising[0];
+      const qd = q ? (q.steps || []).filter(s => s.done).length : 0;
+      return `<article class="kid" style="--kc:${esc(k.color || KCOLS[0])}"><div class="who"><div class="av" style="background:${esc(k.color || KCOLS[0])}">${esc((k.name || '?').slice(0,1).toUpperCase())}</div><div><h2>${esc(k.name)}</h2><div class="meta">Age ${ageOf(k)} · last talk ${esc(ago(last && last.at))}</div></div></div>
+        <div class="kstat"><div><small>Top spark</small><b>${esc(top ? top.name : 'Still exploring')}</b>${rise ? `<small>Rising: ${esc(rise.name)}</small>` : ''}</div><div><small>Quest</small><b>${q ? esc(q.title) : 'None yet'}</b>${q ? `<small>${qd} of ${(q.steps || []).length} steps done</small>` : ''}</div></div>
+        <button class="btn go" data-act="start" data-id="${esc(k.id)}">Start talk time</button>
+        <div class="row"><button class="btn ghost" data-act="board" data-id="${esc(k.id)}">Quest board</button><button class="btn ghost" data-act="profile" data-id="${esc(k.id)}">Passion profile</button></div></article>`;
+    }).join('') + `<button class="add" data-act="addkid">+ Add a kid</button></div>`;
+  }
+  $('#app').innerHTML = h;
+}
+
+/* ======================= profile ======================= */
+const TABS = [['map','Passion map'],['quests','Quests'],['wonders','Wonders'],['notes','Notes'],['memories','Memory book'],['setup','Settings']];
+function renderProfile(id, tab) {
+  const k0 = S.kids[id]; if (!k0) { renderHome(); return; }
+  tab = tab || 'map'; view = {name:'profile', kid:id, tab, status:view.status};
+  const k = {...k0, id}, sess = kidSessions(id), notes = visibleNotes(id);
+  const other = notes.find(n => n.by !== leader && n.col === 'notes' && n.at > Date.now() - 7 * DAY);
+  let h = `<div class="prof"><button class="back" data-act="home">‹ All kids</button>
+  <div class="ph"><div class="av" style="background:${esc(k.color || KCOLS[0])};width:80px;height:80px;font-size:38px">${esc((k.name || '?').slice(0,1).toUpperCase())}</div>
+  <div><h2>${esc(k.name)}</h2><div style="color:var(--mute)">Age ${ageOf(k)} · ${sess.length} talk${sess.length === 1 ? '' : 's'} · last ${esc(ago(sess[0] && sess[0].at))}</div></div>
+  <div class="acts"><button class="btn ghost" data-act="board" data-id="${esc(id)}">Quest board</button><button class="btn" data-act="start" data-id="${esc(id)}">Start talk time</button></div></div>`;
+  if (other && tab === 'map') h += `<div class="handoff"><strong>From ${esc(other.by)}, ${esc(ago(other.at))}:</strong> ${esc(other.text || (other.topics || []).join(', ') || 'Talked tonight.')}</div>`;
+  h += `<nav class="tabs" aria-label="Sections">${TABS.map(([t, l]) => `<button data-act="tab" data-v="${t}" data-id="${esc(id)}" aria-pressed="${t === tab}">${l}</button>`).join('')}</nav>`;
+  h += ({map:tabMap, quests:tabQuests, wonders:tabWonders, notes:tabNotes, memories:tabMemories, setup:tabSetup}[tab] || tabMap)(k);
+  $('#app').innerHTML = h + '</div>';
+}
+function tabMap(k) {
+  const sp = sparksOf(k.id), max = Math.max(1, ...sp.all.map(s => s.score));
+  const sk = skillCounts(k.id, Date.now() - 30 * DAY), reps = list('reports', k.id).sort((a, b) => b.at - a.at);
+  const explore = typeof k.explore === 'number' ? k.explore : 0.5;
+  let h = `<div class="grid2"><section class="panel"><h3>Passion map</h3><p class="empty" style="margin-bottom:10px">How strongly each area is showing up, from reactions, long talks, wonders, notes and quests. Recent signals count most.</p><div class="map">` +
+    sp.all.map(s => `<div class="row" title="${esc(s.name)}: score ${s.score.toFixed(1)}, ${s.tries} cards tried, lit up ${s.lit} times"><span>${esc(s.name)}${s.rising ? '<span class="up">rising</span>' : ''}</span>` +
+      (s.tries < 1 && s.score < 0.5 ? `<div class="trk none"></div><span class="num">not tried yet</span>` : `<div class="trk"><i style="width:${Math.max(2, Math.round(s.score / max * 100))}%"></i></div><span class="num">${s.tries} card${s.tries === 1 ? '' : 's'}</span>`) + `</div>`).join('') + `</div></section>
+    <div style="display:flex;flex-direction:column;gap:20px">
+    <section class="panel"><h3>Sparks</h3>${sp.top.length || sp.rising.length ? `<div class="sparks">${sp.top.map(s => `<div class="spark"><small>Strong spark</small><b>${esc(s.name)}</b><small>${esc(s.evidence[0] || '')}</small></div>`).join('')}${sp.rising.filter(r => !sp.top.find(t => t.id === r.id)).map(s => `<div class="spark rise"><small>Rising this month</small><b>${esc(s.name)}</b></div>`).join('')}</div>` : '<p class="empty">Sparks appear after a few talks. Tap “lit up” when a card really lands.</p>'}
+      ${sp.fresh.length ? `<p style="margin:14px 0 0"><strong>Not explored yet:</strong> ${sp.fresh.map(s => esc(s.name)).join(', ')}. Talk time will mix these in.</p>` : ''}</section>
+    <section class="panel"><h3>Explore or follow?</h3><p style="margin:0 0 8px">How often talk time tries new areas versus going deeper into ${esc(k.name)}’s sparks.</p>
+      <div class="slider"><span>Explore new</span><input type="range" min="0" max="100" step="10" value="${Math.round((1 - explore) * 100)}" data-act="explore" data-id="${esc(k.id)}" aria-label="Explore versus follow"><span>Follow sparks</span></div></section>
+    <section class="panel"><h3>Learning this month</h3><p class="empty" style="margin-bottom:10px">Skills practiced in finished quest steps, last 30 days.</p>${Object.keys(sk).length ? `<div class="skills">${Object.entries(SKILLS).filter(([s]) => sk[s]).map(([s, l]) => `<div><b>${sk[s]}</b><small>${esc(l)}</small></div>`).join('')}</div>` : '<p class="empty">Start a Spark Quest from the Quest board. Each step practices reading, math or making.</p>'}</section>
+    </div></div>
+    <section style="margin-top:24px"><div class="ph"><h3 style="font-size:28px">Monthly passion report</h3><div class="acts">${ai ? `<button class="btn" data-act="report" data-id="${esc(k.id)}">${reps.find(r => r.month === monthKey(Date.now())) ? 'Refresh this month’s report' : 'Write this month’s report'}</button>` : ''}</div></div>
+    ${reps.length ? reps.slice(0, 6).map(reportHTML).join('') : `<p class="empty">${ai ? 'Claude reads this month’s reactions, notes, wonders and quests (never private notes) and writes a short report for both of you.' : 'Reports need Claude, which isn’t available in this view.'}</p>`}</section>`;
+  return h;
+}
+function reportHTML(r) {
+  const d = r.data || {}, li = a => (a || []).map(x => `<li>${esc(x)}</li>`).join('');
+  return `<article class="report"><div class="nm" style="color:var(--mute);font-weight:800;font-size:14px">${esc(new Date(r.at).toLocaleDateString(undefined, {month:'long', year:'numeric'}))}</div><h3>${esc(d.headline || 'Passion report')}</h3>
+  ${(d.sparks || []).length ? `<h4>What’s lighting them up</h4><ul>${(d.sparks || []).map(s => `<li><strong>${esc(s.area)}:</strong> ${esc(s.evidence)}</li>`).join('')}</ul>` : ''}
+  ${d.emerging ? `<h4>Emerging</h4><p style="margin:0">${esc(d.emerging)}</p>` : ''}
+  ${(d.try_next || []).length ? `<h4>Offer next</h4><ul>${li(d.try_next)}</ul>` : ''}${(d.explore_next || []).length ? `<h4>Worth exploring</h4><ul>${li(d.explore_next)}</ul>` : ''}${(d.conversations || []).length ? `<h4>Questions to ask at talk time</h4><ul>${li(d.conversations)}</ul>` : ''}</article>`;
+}
+function tabQuests(k) {
+  const qs = list('quests', k.id).sort((a, b) => b.at - a.at), act = qs.filter(q => q.status === 'active'), done = qs.filter(q => q.status === 'done');
+  let h = `<div class="ph"><p style="margin:0;max-width:60ch">Spark Quests turn an interest into a week of learning: explore it, try it, make something, then teach it back at talk time. ${esc(k.name)} picks the quest on the Quest board.</p><div class="acts"><button class="btn" data-act="board" data-id="${esc(k.id)}">Open Quest board</button></div></div>`;
+  h += act.length ? act.map(q => questHTML(q, true)).join('') : `<p class="empty" style="margin-bottom:16px">No active quest.</p>`;
+  if (done.length) h += `<h3 style="font-size:26px;margin:20px 0 10px">Finished (${done.length})</h3>` + done.map(q => questHTML(q, false)).join('');
+  return h;
+}
+function questHTML(q, live) {
+  const sk = new Set(); (q.steps || []).forEach(s => (s.skills || []).forEach(x => sk.add(x)));
+  return `<article class="quest"><h3>${esc(q.title)}</h3><div class="qm">${esc(DOM[q.domain] ? DOM[q.domain].name : '')}${q.focus ? ' · about ' + esc(q.focus) : ''} · ${[...sk].map(s => esc(SKILLS[s] || s)).join(', ')} · started ${esc(ago(q.at))}${q.ai ? ' · made with Claude' : ''}</div>
+  ${(q.steps || []).map((s, i) => `<div class="step ${s.done ? 'done' : ''}"><button class="ck" data-act="qstep" data-id="${esc(q.id)}" data-v="${i}" aria-label="${s.done ? 'Mark not done' : 'Mark done'}" ${live ? '' : 'disabled'}>${s.done ? '✓' : ''}</button><div><div class="st">${esc(STAGES[s.stage] || s.stage)} · ${(s.skills || []).map(x => esc(SKILLS[x] || x)).join(', ')}</div><p>${esc(s.kid)}</p><p class="tip">Grown-up tip: ${esc(s.tip || '')}</p>${s.note ? `<p class="tip">Note: ${esc(s.note)}</p>` : ''}</div></div>`).join('')}
+  ${live ? `<div class="acts" style="justify-content:flex-start;margin-top:10px"><button class="btn ghost sm" data-act="qdrop" data-id="${esc(q.id)}">Stop this quest</button></div>` : ''}</article>`;
+}
+function tabWonders(k) {
+  const all = list('wonders', k.id), open = all.filter(w => w.status !== 'found').sort((a, b) => b.at - a.at), found = all.filter(w => w.status === 'found').sort((a, b) => (b.foundAt || 0) - (a.foundAt || 0));
+  let h = `<div class="ph"><p style="margin:0;max-width:60ch">Questions from talk time to explore together. ${ai ? 'Tap “Find out with Claude” for a kid-level answer, a try-it-yourself activity and a next question.' : 'Look it up, find a book or try an experiment.'}</p><div class="acts"><button class="btn" data-act="wonder" data-id="${esc(k.id)}">+ Add a wonder</button></div></div><div class="grid2"><section class="panel"><h3>Still wondering (${open.length})</h3>`;
+  h += open.length ? open.map(w => `<div class="mem"><q>${esc(w.text)}</q><small>Wondered ${esc(ago(w.at))}</small><div class="acts" style="justify-content:flex-start;margin-top:8px">${ai ? `<button class="btn sm" data-act="askai" data-id="${esc(w.id)}">Find out with Claude</button>` : ''}<button class="btn ghost sm" data-act="found" data-id="${esc(w.id)}">We found out!</button><button class="btn ghost sm" data-act="delwonder" data-id="${esc(w.id)}">Remove</button></div></div>`).join('') : '<p class="empty">No open wonders. Tap “Save a wonder” during talk time when a question stumps you both.</p>';
+  h += `</section><section class="panel"><h3>What we found out (${found.length})</h3>` + (found.length ? found.map(w => `<div class="note"><div class="nm">${esc(w.how || 'Found out')} · ${esc(dateStr(w.foundAt || w.at))}</div><strong>${esc(w.text)}</strong>${w.found ? `<div>${esc(w.found)}</div>` : ''}</div>`).join('') : '<p class="empty">Answers you discover together collect here.</p>') + `</section></div>`;
+  return h;
+}
+function tabNotes(k) {
+  const notes = visibleNotes(k.id), moodMap = Object.fromEntries(MOODS.map(m => [m[0], m]));
+  return `<div class="grid2"><section class="panel"><h3>Notes</h3>${notes.length ? notes.slice(0, 40).map(n => `<div class="note"><div class="nm">${esc(dateStr(n.at))} · ${esc(n.by || '')}${moodMap[n.mood] ? ' · ' + esc(moodMap[n.mood][1]) : ''}</div>${n.text ? `<div>${esc(n.text)}</div>` : ''}<div>${n.col === 'priv' ? '<span class="tag priv">Private to you</span>' : ''}${(n.topics || []).map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div></div>`).join('') : '<p class="empty">After each talk you’ll get a one-minute note. They collect here for both of you.</p>'}</section>
+  <section class="panel"><h3>Mood after talk time</h3>${notes.length ? `<div style="display:flex;gap:6px;flex-wrap:wrap">${notes.slice(0, 30).reverse().map(n => { const m = moodMap[n.mood]; return m ? `<b title="${esc(m[1] + ', ' + dateStr(n.at))}" style="width:22px;height:22px;border-radius:50%;background:${m[2]}"></b>` : ''; }).join('')}</div><p class="empty" style="font-size:14px;margin-top:6px">Oldest to newest. ${MOODS.map(m => `<span style="color:${m[2]}">●</span> ${m[1]}`).join(' ')}</p>` : '<p class="empty">No notes yet.</p>'}</section></div>`;
+}
+function tabMemories(k) {
+  const mems = list('memories', k.id).sort((a, b) => b.at - a.at);
+  return `<section class="panel"><h3>Memory book</h3>${mems.length ? mems.map(m => `<div class="mem"><small>${esc(m.prompt || '')}</small><q>${esc(m.answer || '')}</q><small>${esc(dateStr(m.at))} · age ${esc(m.age ?? '')}</small></div>`).join('') : '<p class="empty">Tap “Save to memory book” during talk time to keep a great answer.</p>'}</section>`;
+}
+function tabSetup(k) {
+  const lvl = levelOf(k), cur = [1,2,3].includes(k.sparkle) ? k.sparkle : 'auto';
+  return `<div class="grid2"><section class="panel"><h3>Sparkle</h3><p style="margin:0 0 10px">Pip starts bright to build the habit, then calms down as talk time becomes its own reward. Now: <strong>${['','Calm','Medium','Bright'][lvl]}</strong>${cur === 'auto' ? ' (automatic)' : ' (set by you)'}.</p>
+    <div class="dial">${[['auto','Automatic'],[3,'Bright'],[2,'Medium'],[1,'Calm']].map(([v, l]) => `<button class="btn ghost" data-act="sparkle" data-id="${esc(k.id)}" data-v="${v}" aria-pressed="${cur === v}" style="${cur === v ? 'background:var(--plum);color:#fff;border-color:var(--plum)' : ''}">${l}</button>`).join('')}</div></section>
+  <section class="panel"><h3>${esc(k.name)}</h3><p style="margin:0 0 12px">Age ${ageOf(k)} · ${esc(BANDN[bandOf(k)])} cards.</p><div class="acts" style="justify-content:flex-start"><button class="btn ghost" data-act="editkid" data-id="${esc(k.id)}">Edit</button><button class="btn ghost" data-act="delkid" data-id="${esc(k.id)}">Remove</button></div></section></div>`;
+}
+
+/* ======================= dialogs ======================= */
+const dlg = $('#dlg');
+function openDlg(html) { dlg.innerHTML = `<form class="dlg" method="dialog">${html}</form>`; try { dlg.showModal(); } catch (e) { dlg.setAttribute('open', ''); } }
+function closeDlg() { stopMic(); try { dlg.close(); } catch (e) { dlg.removeAttribute('open'); } }
+function kidForm(id) {
+  const k = id ? S.kids[id] : {name:'', born:'', color:KCOLS[Object.keys(S.kids).length % KCOLS.length]};
+  openDlg(`<h2>${id ? 'Edit ' + esc(k.name) : 'Add a kid'}</h2>
+  <label class="f">Name<input type="text" id="kName" value="${esc(k.name)}" maxlength="30"></label>
+  <label class="f">Birth month<input type="month" id="kBorn" value="${esc(k.born)}"></label>
+  <div class="f" style="font-weight:800">Color<div class="sw">${KCOLS.map(c => `<button type="button" data-act="swatch" data-v="${c}" aria-label="Color ${c}" aria-pressed="${c === k.color}" style="background:${c}"></button>`).join('')}</div></div>
+  ${id ? '' : `<div class="f" style="font-weight:800">Already know some things they love? (optional)<div class="chips" id="seedC">${DOMAINS.map(d => `<button type="button" data-act="chip" data-v="${d.id}" aria-pressed="false">${esc(d.name)}</button>`).join('')}</div></div>`}
+  <div class="acts"><button type="button" class="btn ghost" data-act="close">Cancel</button><button type="button" class="btn" data-act="savekid" data-id="${esc(id || '')}">Save</button></div>`);
+  dlg.dataset.color = k.color;
+}
+function settingsForm() {
+  const [a, b] = parents();
+  openDlg(`<h2>Settings</h2>
+  <label class="f">First grown-up<input type="text" id="p1" value="${esc(a)}" maxlength="20"></label>
+  <label class="f">Second grown-up<input type="text" id="p2" value="${esc(b)}" maxlength="20"></label>
+  <label class="chk"><input type="checkbox" id="rd" ${readAloud ? 'checked' : ''}> Read cards and answers out loud</label>
+  <p class="empty" style="font-size:14px">${esc(mode === 'db' ? 'Kids, notes, quests and wonders are shared with anyone you share this page with. Private notes stay with the grown-up who wrote them and are never sent to Claude.' : 'Everything is saved on this device only.')}</p>
+  <div class="acts"><button type="button" class="btn ghost" data-act="close">Cancel</button><button type="button" class="btn" data-act="savesettings">Save</button></div>`);
+}
+function confirmBox(msg, act, id, yes) { openDlg(`<h2>Are you sure?</h2><p>${esc(msg)}</p><div class="acts"><button type="button" class="btn ghost" data-act="close">Keep</button><button type="button" class="btn" data-act="${act}" data-id="${esc(id)}">${esc(yes || 'Remove')}</button></div>`); }
+function wonderForm(kidId) {
+  const k = S.kids[kidId]; if (!k) return;
+  openDlg(`<h2>Save a wonder</h2><p class="empty">A question nobody could answer tonight. You’ll find out together later.</p>
+  <label class="f">What is ${esc(k.name)} wondering?<textarea id="wonA" maxlength="300" placeholder="e.g. Why do snails have shells?"></textarea></label>${micHTML('wonA')}
+  <div class="acts"><button type="button" class="btn ghost" data-act="close">Cancel</button><button type="button" class="btn" data-act="savewonder" data-id="${esc(kidId)}">Save wonder</button></div>`);
+}
+function foundForm(wid) {
+  const w = S.wonders[wid]; if (!w) return;
+  openDlg(`<h2>We found out!</h2><p style="font:700 22px/1.2 'Baloo 2',sans-serif;margin:0">${esc(w.text)}</p>
+  <div class="f" style="font-weight:800">How?<div class="chips" id="howC">${HOW.map(h => `<button type="button" data-act="chip" data-one="1" data-v="${esc(h)}" aria-pressed="false">${esc(h)}</button>`).join('')}</div></div>
+  <label class="f">What did you find out?<textarea id="foundT" maxlength="600"></textarea></label>${micHTML('foundT')}
+  <div class="acts"><button type="button" class="btn ghost" data-act="close">Cancel</button><button type="button" class="btn" data-act="savefound" data-id="${esc(wid)}">Save</button></div>`);
+}
+function memoryForm() {
+  const c = T.deck[T.i];
+  openDlg(`<h2>Save to ${esc(T.kid.name)}’s memory book</h2><p class="empty">${esc(c.text)}</p>
+  <label class="f">What did ${esc(T.kid.name)} say?<textarea id="memA" maxlength="600" placeholder="In their words, as close as you can"></textarea></label>${micHTML('memA')}
+  <div class="acts"><button type="button" class="btn ghost" data-act="close">Cancel</button><button type="button" class="btn" data-act="savemem">Save</button></div>`);
+}
+function noteForm(kidId) {
+  const k = S.kids[kidId]; if (!k) return;
+  const custom = new Set(); visibleNotes(kidId).forEach(n => (n.topics || []).forEach(t => { if (!TOPICS.includes(t)) custom.add(t); }));
+  const all = TOPICS.concat([...custom].slice(0, 12));
+  openDlg(`<h2>How was talk time with ${esc(k.name)}?</h2>
+  <div class="chips" id="moodC">${MOODS.map(m => `<button type="button" data-act="chip" data-one="1" data-v="${m[0]}" aria-pressed="false"><span style="color:${m[2]}">●</span> ${m[1]}</button>`).join('')}</div>
+  <div class="f" style="font-weight:800">What came up?<div class="chips" id="topC">${all.map(t => `<button type="button" data-act="chip" data-v="${esc(t)}" aria-pressed="false">${esc(t)}</button>`).join('')}</div></div>
+  <label class="f">Add a topic or a name<input type="text" id="topNew" placeholder="e.g. Leo, volcanoes (comma separated)" maxlength="80"></label>
+  <label class="f">Anything worth remembering?<textarea id="noteT" maxlength="1200" placeholder="What lit them up, what they kept coming back to, anything that worried them"></textarea></label>${micHTML('noteT')}
+  <label class="chk"><input type="checkbox" id="privN"> Keep this between ${esc(k.name)} and me (only ${esc(leader)} sees it, never used in reports)</label>
+  <div class="acts"><button type="button" class="btn ghost" data-act="skipnote">Skip</button><button type="button" class="btn" data-act="savenote" data-id="${esc(kidId)}">Save note</button></div>`);
+}
+
+/* ======================= voice ======================= */
+async function speak(text) {
+  if (!readAloud) return;
+  if (tts) { try { await tts.speak(text, {rate:0.95}); return; } catch (e) { if (e && e.code === 'not_granted') tts = null; else return; } }
+  if ('speechSynthesis' in window) {
+    try { await new Promise(res => { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.rate = 0.92; u.onend = res; u.onerror = res; speechSynthesis.speak(u); setTimeout(res, 20000); }); } catch (e) {}
+  }
+}
+function stopSpeak() { try { tts && tts.stop(); } catch (e) {} try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) {} }
+let micTarget = null, micBtn = null;
+function startMic(btn) {
+  if (!dict) return;
+  if (micBtn) { stopMic(); return; }
+  micTarget = document.getElementById(btn.dataset.target); micBtn = btn;
+  dict.start().catch(e => { stopMic(); if (e && e.code === 'not_granted') { dict = null; document.querySelectorAll('.mic').forEach(m => m.remove()); } });
+  btn.classList.add('live'); btn.lastChild.textContent = ' Listening… tap to stop';
+}
+function stopMic() { if (micBtn) { micBtn.classList.remove('live'); micBtn.lastChild.textContent = ' Speak instead'; } micBtn = null; micTarget = null; try { dict && dict.stop().catch(() => {}); } catch (e) {} }
+function micHTML(target) { return dict ? `<button type="button" class="mic" data-act="mic" data-target="${target}"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><rect x="8" y="2" width="8" height="13" rx="4"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4" stroke="currentColor" stroke-width="2" fill="none"/></svg> Speak instead</button>` : ''; }
+
+/* ======================= sound + confetti ======================= */
+let actx = null;
+function chime(level, gold) {
+  if (level < 2 && !gold) return;
+  try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); const notes = gold ? [660, 880, 1320] : level === 3 ? [523, 784] : [660];
+    notes.forEach((f, i) => { const o = actx.createOscillator(), g = actx.createGain(), t0 = actx.currentTime + i * .12; o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.18, t0 + .02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + .6); o.connect(g).connect(actx.destination); o.start(t0); o.stop(t0 + .7); });
+  } catch (e) {}
+}
+function confetti(n) { const c = $('#conf'), cols = ['#ffc23d','#ff5a5f','#3fa66b','#3d7bfd','#e0479b'];
+  c.innerHTML = Array.from({length:n}, (_, i) => `<i style="background:${cols[i % 5]};--x:${Math.round((Math.random() - .5) * 900)}px;--y:${Math.round((Math.random() - .7) * 600)}px"></i>`).join(''); setTimeout(() => { c.innerHTML = ''; }, 1400); }
+
+/* ======================= talk time session ======================= */
+let T = null;
+function usedCards(kidId) { const u = new Set(); kidSessions(kidId).forEach(s => (s.cards || []).forEach(c => u.add(typeof c === 'object' ? c.id : c))); return u; }
+function pick(band, filter, used, taken) {
+  const pool = CARDS.filter(c => c.bands.includes(band) && !taken.has(c.id) && filter(c));
+  const fresh = pool.filter(c => !used.has(c.id)), from = fresh.length ? fresh : pool;
+  return from.length ? from[Math.floor(Math.random() * from.length)] : null;
+}
+function chooseSparkDomain(k) {
+  const sp = sparksOf(k.id), explore = typeof k.explore === 'number' ? k.explore : 0.5;
+  const followPool = sp.all.filter(s => s.score >= 1.5).slice(0, 4);
+  if (followPool.length && Math.random() >= explore) {
+    const tot = followPool.reduce((a, s) => a + s.score, 0); let r = Math.random() * tot;
+    for (const s of followPool) { r -= s.score; if (r <= 0) return {dom:s.id, why:'follow'}; }
+    return {dom:followPool[0].id, why:'follow'};
+  }
+  const least = [...sp.all].sort((a, b) => a.tries - b.tries || a.score - b.score), minT = least[0].tries;
+  const cands = least.filter(s => s.tries <= minT + 1);
+  return {dom:cands[Math.floor(Math.random() * cands.length)].id, why:'explore'};
+}
+function buildDeck(k) {
+  const band = bandOf(k), used = usedCards(k.id), taken = new Set(), deck = [];
+  const add = (f, extra) => { const c = pick(band, f, used, taken); if (c) { taken.add(c.id); deck.push(Object.assign({}, c, extra || {})); } };
+  const ofType = ts => c => ts.includes(c.type);
+  const sd = chooseSparkDomain(k);
+  const spark = () => { add(c => c.spark && c.dom === sd.dom, {why:sd.why}); if (!deck.find(c => c.spark)) add(c => c.spark); };
+  add(ofType(['warm']));
+  if (band === 's') { spark(); add(ofType(['find','imag','story','game','teach','wond'])); }
+  else if (band === 'm') { spark(); add(ofType(Math.random() < 0.55 ? ['refl'] : ['imag','story','game','teach','wond','find'])); }
+  else { add(ofType(['refl'])); spark(); }
+  const q = activeQuest(k.id), open = openWonders(k.id).filter(w => w.at < Date.now() - 3 * DAY);
+  if (q) deck.push({id:'qc-' + q.id, type:'qcheck', dom:q.domain, text:`Quest check-in! How is your ${q.title} quest going? What have you found out so far?`});
+  else if (open.length && Math.random() < 0.4) { const w = open[Math.floor(Math.random() * open.length)]; deck.push({id:'wc-' + w.id, type:'wcheck', dom:(w.doms || [])[0] || null, text:'Remember when you wondered: “' + w.text + '”? Want to find out together this week?'}); }
+  else { const r = Math.random(), g = {s:0.1, m:0.2, l:0.25}[band]; if (r < g) add(ofType(['gold'])); else if (r < g + 0.4) add(ofType(['askp','teach'])); }
+  add(ofType(['close']));
+  return deck;
+}
+function startSession(id) {
+  const k0 = S.kids[id]; if (!k0) return;
+  const k = {...k0, id}, lvl = levelOf(k), n = kidSessions(id).length;
+  T = {kid:k, lvl, deck:buildDeck(k), i:0, log:[], leaves:1 + Math.floor(n / 10), msg:null};
+  const auto = autoLevel(k);
+  if (k0.seenLevel && auto < k0.seenLevel && ![1,2,3].includes(k0.sparkle)) T.msg = 'Pip has a secret: you’re so good at talk time, Pip trusts you now. You’ve earned big-kid cards!';
+  if (k0.seenLevel !== auto) save('kids', id, {...k0, seenLevel:auto});
+  view = {name:'session'};
+  $('#stage').classList.add('on'); document.body.style.overflow = 'hidden';
+  T.msg ? showMsg() : showBack();
+}
+function stageTop(right) {
+  return `<div class="sbar"><span class="kn" style="color:${esc(T ? T.kid.color : 'inherit')}">${esc(T ? T.kid.name : '')}</span><div class="dots">${T && T.deck ? T.deck.map((_, i) => `<b class="${i <= T.i ? 'on' : ''}"></b>`).join('') : ''}</div>${right || `<button class="btn ghost" data-act="endsess" style="padding:6px 16px">Done</button>`}</div>`;
+}
+function showMsg() {
+  $('#stage').className = 'on lv' + T.lvl;
+  $('#stage').innerHTML = stageTop() + `<div class="scene"><div class="done">${pipSVG(Math.max(2, T.lvl), T.leaves)}<h2 style="font-size:clamp(28px,4vw,40px);max-width:640px">${esc(T.msg)}</h2><button class="btn" data-act="toback" style="font-size:22px;padding:14px 30px">Let’s go</button></div></div>`;
+  T.msg = null;
+}
+function showBack() {
+  const c = T.deck[T.i], gold = c.type === 'gold';
+  $('#stage').className = 'on lv' + T.lvl;
+  $('#stage').innerHTML = stageTop() + `<div class="scene">
+    <div class="cardwrap ${gold ? 'gold' : ''}" id="cw"><div class="face backf" data-act="flip" role="button" tabindex="0" aria-label="Flip the card">${T.lvl >= 2 || gold ? pipSVG(T.lvl, T.leaves) : ''}<p>${gold ? 'A golden card!' : c.spark ? 'A spark card!' : T.i === 0 ? 'Tap to flip!' : 'Next card'}</p></div>
+    <div class="face frontf"><span class="ctype" style="background:${TCOL[c.type] || '#6d5a78'}">${esc(TYPES[c.type] || '')}${c.spark && DOM[c.dom] ? ' · ' + esc(DOM[c.dom].name) : ''}</span><div class="prompt">${esc(c.text)}</div></div></div></div>
+    <div class="react" id="react"></div><div class="sctl" id="sctl"></div>
+    <div class="dimhint">Talking time. Tap anywhere when you’re ready.</div>
+    <div class="nudge" id="nudge" data-act="nudges" role="button" aria-label="Hide nudges"><h3>Just for you, grown-up <span style="float:right;font-size:15px">Tap to hide</span></h3><ul>${(c.nudges || NUDGES[c.type] || []).concat(c.why === 'explore' ? ['This is a new area for them. Notice if it sparks anything.'] : c.why === 'follow' ? ['This follows one of their sparks. Go deeper.'] : []).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`;
+  if (gold) chime(T.lvl, false);
+}
+function flip() {
+  const cw = $('#cw'); if (!cw || cw.classList.contains('flipped')) return;
+  const c = T.deck[T.i]; cw.classList.add('flipped');
+  T.log[T.i] = {id:c.id, dom:c.dom || null, spark:!!c.spark, text:c.text.slice(0, 140), t0:Date.now(), react:null};
+  chime(T.lvl, c.type === 'gold'); if (T.lvl === 3 || c.type === 'gold') confetti(T.lvl === 3 ? 40 : 24);
+  const last = T.i === T.deck.length - 1;
+  $('#react').innerHTML = `<span>Grown-up: how did it land?</span>${[['lit','Lit up'],['into','Into it'],['meh','Meh']].map(([v, l]) => `<button data-act="react" data-v="${v}" aria-pressed="false">${l}</button>`).join('')}`;
+  $('#sctl').innerHTML = `<button class="btn ghost" data-act="nudges">Nudges</button><button class="btn ghost" data-act="again">Read again</button><button class="btn ghost" data-act="memory">Memory book</button><button class="btn ghost" data-act="wonder">Save a wonder</button><button class="btn" data-act="next">${last ? 'Finish' : 'Next card'}</button>`;
+  const id = T.i, wait = readAloud ? 2500 : 3000 + c.text.length * 50;
+  setTimeout(async () => { await speak(c.text); setTimeout(() => { if (T && T.i === id && view.name === 'session') lightsDown(); }, wait); }, T.lvl === 1 ? 300 : 750);
+}
+function lightsDown() { const st = $('#stage'), nu = $('#nudge'); if (view.name === 'session' && nu && !nu.classList.contains('on') && !dlg.open && $('#cw.flipped')) st.classList.add('dim'); }
+function wake() { $('#stage').classList.remove('dim'); }
+function logSecs() { const l = T && T.log[T.i]; if (l && l.t0 && !l.secs) l.secs = Math.round((Date.now() - l.t0) / 1000); }
+function nextCard() { stopSpeak(); if (!T) return; logSecs(); if (T.i < T.deck.length - 1) { T.i++; showBack(); } else endSession(true); }
+function endSession(finished) {
+  stopSpeak(); if (!T) return; logSecs();
+  const k = T.kid, cards = T.log.filter(Boolean).map(({t0, ...rest}) => rest);
+  if (!cards.length) { closeStage(); return; }
+  const sid = newId(); T.sid = sid;
+  save('sessions', sid, {kid:k.id, by:leader, at:Date.now(), cards});
+  const lit = cards.filter(c => c.react === 'lit' && c.dom).map(c => DOM[c.dom] && DOM[c.dom].name).filter(Boolean);
+  $('#stage').className = 'on lv' + T.lvl;
+  $('#stage').innerHTML = `<div class="scene"><div class="done">${pipSVG(T.lvl, T.leaves)}<h2>${finished ? 'Talk time done!' : 'Nice talking!'}</h2><p style="margin:0;font-size:20px">See you tomorrow, ${esc(k.name)}.</p>${lit.length ? `<p style="margin:0;font-weight:800;color:var(--mute)">Sparks tonight: ${esc([...new Set(lit)].join(', '))}</p>` : ''}
+    <div class="acts" style="justify-content:center;margin-top:10px"><button class="btn" data-act="note" data-id="${esc(k.id)}">Grown-up: add a quick note</button><button class="btn ghost" data-act="closestage">Later</button></div></div></div>`;
+  if (finished && T.lvl >= 2) { confetti(36); chime(T.lvl, false); }
+}
+function closeStage() { stopSpeak(); T = null; Q = null; $('#stage').classList.remove('on'); $('#stage').innerHTML = ''; document.body.style.overflow = ''; view = {name:'home'}; renderHome(); }
+
+/* ======================= Quest board (kid-facing) ======================= */
+let Q = null;
+function openBoard(id) {
+  if (!S.kids[id]) return; Q = {kid:id, mode:null}; view = {name:'board'};
+  $('#stage').className = 'on'; document.body.style.overflow = 'hidden'; renderBoard();
+}
+function boardBar() { const k = S.kids[Q.kid]; return `<div class="sbar"><span class="kn" style="color:${esc(k.color)}">${esc(k.name)}’s Quest board</span><span style="margin-inline:auto"></span><button class="btn ghost" data-act="closestage" style="padding:6px 16px">Close</button></div>`; }
+function renderBoard() {
+  if (!Q) return; const k = {...S.kids[Q.kid], id:Q.kid}, q = activeQuest(Q.kid);
+  if (Q.mode === 'choose' || !q) { renderChoices(k); return; }
+  const done = (q.steps || []).filter(s => s.done).length, all = (q.steps || []).length;
+  $('#stage').innerHTML = boardBar() + `<div class="board"><h2>${esc(q.title)}</h2><p class="sub">${esc(DOM[q.domain] ? DOM[q.domain].name : '')}${q.focus ? ' · ' + esc(q.focus) : ''} · ${done} of ${all} done</p>
+    <div class="tiles">${(q.steps || []).map((s, i) => `<div class="tile ${s.done ? 'done' : ''}"><span class="sn" style="background:${STAGECOL[s.stage] || '#6d5a78'}">${i + 1}. ${esc(STAGES[s.stage] || s.stage)}</span><p>${esc(s.kid)}</p><div class="tb"><button class="btn ghost sm" data-act="readstep" data-v="${i}">Read it</button><button class="btn sm" data-act="qstep" data-id="${esc(q.id)}" data-v="${i}" ${s.done ? 'style="background:#2f9a5e"' : ''}>${s.done ? 'Done ✓' : 'I did it!'}</button></div></div>`).join('')}</div>
+    ${done === all ? `<div class="done" style="margin-top:24px">${pipSVG(3, 5)}<h2>Quest complete!</h2><button class="btn" data-act="qfinish" data-id="${esc(q.id)}" style="font-size:22px;padding:14px 30px">Finish and pick a new quest</button></div>` : `<div class="acts" style="justify-content:center;margin-top:24px"><button class="btn ghost" data-act="qchoose">See other quests</button></div>`}</div>`;
+}
+function questOptions(k) {
+  const sp = sparksOf(k.id), done = new Set(list('quests', k.id).map(q => q.title)), opts = [];
+  const add = (d, why) => { const t = QUESTS.filter(q => q.domain === d && !done.has(q.title))[0] || QUESTS.find(q => q.domain === d); if (t && !opts.find(o => o.t.domain === d)) opts.push({t, why}); };
+  if (sp.top[0]) add(sp.top[0].id, 'Because you love ' + sp.top[0].name);
+  if (sp.rising[0]) add(sp.rising[0].id, 'Something new you’re into');
+  const fresh = shuffle(sp.fresh.length ? sp.fresh : sp.all.slice(4));
+  for (const f of fresh) { if (opts.length >= 3) break; add(f.id, 'Try something new'); }
+  for (const d of shuffle(DOMAINS)) { if (opts.length >= 3) break; add(d.id, 'Try something new'); }
+  return opts.slice(0, 3);
+}
+function renderChoices(k) {
+  Q.mode = 'choose'; Q.opts = Q.opts || questOptions(k);
+  $('#stage').innerHTML = boardBar() + `<div class="board"><h2>Pick your next quest!</h2><p class="sub">A week of exploring, trying, making and teaching. You choose.</p>
+    <div class="choices">${Q.opts.map((o, i) => `<button class="choice" data-act="qpick" data-v="${i}"><span class="why">${esc(o.why)}</span><h3>${esc(o.t.title)}</h3><p>${esc(o.t.steps[0].kid)}</p><span class="btn" style="align-self:flex-start">Choose this one</span></button>`).join('')}
+    ${ai ? `<div class="choice" style="cursor:default"><span class="why">Make your own with Claude</span><h3>Anything you love</h3><p>Tell us what you want to explore: volcanoes, trains, sharks, cooking…</p><input type="text" id="qFocus" maxlength="60" placeholder="I want to explore…"><button class="btn" data-act="qai" style="align-self:flex-start">Make my quest</button></div>` : ''}</div>
+    ${activeQuest(k.id) ? `<div class="acts" style="justify-content:center;margin-top:24px"><button class="btn ghost" data-act="qback">Back to my quest</button></div>` : ''}</div>`;
+}
+function startQuest(kidId, t, extra) {
+  const cur = activeQuest(kidId); if (cur) save('quests', cur.id, {...stripId(cur), status:'dropped'});
+  const id = newId();
+  save('quests', id, Object.assign({kid:kidId, by:leader, at:Date.now(), status:'active', domain:t.domain, title:t.title, steps:t.steps.map(s => ({...s, done:false}))}, extra || {}));
+  Q.mode = null; Q.opts = null; confetti(30); chime(3, false); renderBoard();
+}
+function stripId(o) { const {id, ...rest} = o; return rest; }
+
+/* ======================= Claude ======================= */
+function kidLevel(k) { const a = ageOf(k); return `a ${a}-year-old (${a < 6 ? 'pre-reader; use very short sentences and simple words' : a < 9 ? 'early reader; short sentences, everyday words' : 'confident reader; clear and vivid'})`; }
+async function askWonder(wid) {
+  const w = S.wonders[wid]; if (!w || !ai) return; const k = {...S.kids[w.kid], id:w.kid};
+  Q = {kid:w.kid, mode:'answer'}; view = {name:'answer'};
+  $('#stage').className = 'on'; document.body.style.overflow = 'hidden';
+  $('#stage').innerHTML = `<div class="sbar"><span class="kn">Finding out…</span><span style="margin-inline:auto"></span><button class="btn ghost" data-act="closestage" style="padding:6px 16px">Close</button></div><div class="answer"><div class="q">${esc(w.text)}</div><div class="a" id="ansA"><span class="spin"></span> Claude is thinking…</div></div>`;
+  try {
+    const prompt = `You answer a child's question for a family app. The child is ${kidLevel(k)}. A parent is sitting with them.
+Question: "${w.text}"
+Rules: be accurate and warm; no scary or graphic detail; if the question touches something sensitive (death, bodies, danger), give a gentle, age-appropriate answer and suggest asking a grown-up for more. If science is unsure, say scientists are still finding out.
+Return JSON only: {"answer": "2-4 short sentences at the child's level", "try_it": "one safe, simple at-home activity or observation to explore it (needs a grown-up if anything is sharp, hot or electrical)", "next_wonder": "one follow-up question to wonder about next", "area": one of ${JSON.stringify(DOMAINS.map(d => d.id))}}`;
+    const r = await ai.json(prompt, {modelTier:'quick'});
+    if (!r || !r.answer) throw new Error('empty');
+    const doms = DOM[r.area] ? [r.area] : classify(w.text).slice(0, 1);
+    await save('wonders', wid, {...stripId({...w}), answer:{text:String(r.answer), tryit:String(r.try_it || ''), next:String(r.next_wonder || '')}, doms});
+    Q.answer = {wid, ...r};
+    $('#stage').innerHTML = `<div class="sbar"><span class="kn" style="color:${esc(k.color)}">${esc(k.name)} found out!</span><span style="margin-inline:auto"></span><button class="btn ghost" data-act="closestage" style="padding:6px 16px">Close</button></div>
+    <div class="answer"><div class="q">${esc(w.text)}</div><div class="a">${esc(r.answer)}</div>${r.try_it ? `<div class="tryit"><strong>Try it:</strong> ${esc(r.try_it)}</div>` : ''}${r.next_wonder ? `<div class="nextw"><strong>Next wonder:</strong> ${esc(r.next_wonder)}</div>` : ''}
+    <div class="acts" style="justify-content:center"><button class="btn ghost" data-act="readans">Read it to me</button>${r.next_wonder ? `<button class="btn ghost" data-act="savenext">Save the next wonder</button>` : ''}<button class="btn ghost" data-act="ans2quest">Make it a quest</button><button class="btn" data-act="ansdone">We found out!</button></div>
+    <p class="aiwarn">Answer written by Claude. Grown-ups: check anything surprising together.</p></div>`;
+    speak(r.answer);
+  } catch (e) {
+    const msg = e && e.code === 'rate_limited' ? 'Claude is busy. Try again in a minute.' : e && e.code === 'not_granted' ? 'Claude isn’t turned on for this page.' : 'Couldn’t get an answer right now. Try again later.';
+    if (e && e.code === 'not_granted') ai = null;
+    const a = $('#ansA'); if (a) a.textContent = msg;
+  }
+}
+async function makeAiQuest(kidId, focus, btn) {
+  if (!ai || !focus) return; const k = {...S.kids[kidId], id:kidId};
+  if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Making your quest…'; }
+  try {
+    const prompt = `Design a one-week "Spark Quest" for ${kidLevel(k)} who wants to explore: "${focus}".
+A parent helps. Four steps in this order: explore (find out about it: a library book, video or asking someone), try (a hands-on activity or observation), make (create something), teach (teach it back to the family at talk time).
+Weave in real learning at the child's level: at least one step must involve reading and at least one must involve counting, measuring or numbers.
+Keep it safe, at home or nearby, cheap or free, about 15-30 minutes per step. Say "with a grown-up" for anything hot, sharp or outdoors.
+Each "kid" text is addressed to the child, max 25 words, words they can follow. Each "tip" is for the parent, max 25 words.
+Return JSON only: {"title": "2-4 word fun title", "area": one of ${JSON.stringify(DOMAINS.map(d => d.id))}, "steps": [{"stage":"explore|try|make|teach","kid":"...","tip":"...","skills":["read","math","make","science","move","talk"]}]}`;
+    const r = await ai.json(prompt, {modelTier:'default'});
+    if (!r || !Array.isArray(r.steps) || r.steps.length < 4) throw new Error('bad');
+    const steps = r.steps.slice(0, 4).map((s, i) => ({stage:['explore','try','make','teach'][i], kid:String(s.kid || ''), tip:String(s.tip || ''), skills:(Array.isArray(s.skills) ? s.skills : []).filter(x => SKILLS[x]).slice(0, 3)}));
+    const dom = DOM[r.area] ? r.area : (classify(focus)[0] || 'science');
+    startQuest(kidId, {domain:dom, title:String(r.title || focus).slice(0, 40), steps}, {focus:focus.slice(0, 60), ai:true});
+  } catch (e) {
+    if (e && e.code === 'not_granted') ai = null;
+    toast(e && e.code === 'rate_limited' ? 'Claude is busy. Try again in a minute.' : 'Couldn’t make a quest right now.');
+    if (btn) { btn.disabled = false; btn.textContent = 'Make my quest'; }
+  }
+}
+async function makeReport(kidId, btn) {
+  if (!ai) return; const k = {...S.kids[kidId], id:kidId}, since = Date.now() - 31 * DAY;
+  btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Writing the report…';
+  const sp = sparksOf(kidId);
+  const data = {
+    child:{age:ageOf(k)},
+    interest_scores:sp.all.map(s => ({area:s.name, score:+s.score.toFixed(1), cards_tried:s.tries, lit_up:s.lit, rising:s.rising})),
+    lit_up_cards:kidSessions(kidId).filter(s => s.at >= since).flatMap(s => (s.cards || []).filter(c => c.react === 'lit').map(c => c.text)).slice(0, 25),
+    long_talks:kidSessions(kidId).filter(s => s.at >= since).flatMap(s => (s.cards || []).filter(c => c.secs > 180).map(c => c.text)).slice(0, 15),
+    shared_notes:list('notes', kidId).filter(n => n.at >= since).map(n => ({topics:n.topics, text:n.text, mood:n.mood})).slice(0, 40),
+    wonders:list('wonders', kidId).filter(w => w.at >= since).map(w => w.text).slice(0, 20),
+    quests:list('quests', kidId).filter(q => (q.at >= since || q.status === 'active')).map(q => ({title:q.title, area:q.domain, status:q.status, steps_done:(q.steps || []).filter(s => s.done).length})),
+    memories:list('memories', kidId).filter(m => m.at >= since).map(m => m.answer).slice(0, 10)
+  };
+  try {
+    const prompt = `You help two parents understand their child's emerging interests and passions. Below is this month's data from their family conversation app (reactions to conversation cards, parent notes, the child's questions, learning quests).
+Write a warm, specific, honest monthly passion report. Use only the evidence given; if there's little data, say so and suggest how to learn more. Don't diagnose or label personality. Suggestions must be things to offer, not assign, and should mix going deeper into sparks with gently exploring untried areas. Weave in reading, math and making where natural.
+DATA: ${JSON.stringify(data)}
+Return JSON only: {"headline":"one sentence, under 14 words","sparks":[{"area":"...","evidence":"one sentence citing specific evidence"}],"emerging":"one or two sentences on what might be forming, or empty","try_next":["3 concrete things to offer this month"],"explore_next":["2 untried areas and a playful way in"],"conversations":["3 talk-time questions tailored to this child"]}`;
+    const r = await ai.json(prompt, {modelTier:'default'});
+    if (!r || !r.headline) throw new Error('bad');
+    const mk = monthKey(Date.now()), old = list('reports', kidId).find(x => x.month === mk);
+    await save('reports', old ? old.id : newId(), {kid:kidId, at:Date.now(), month:mk, by:leader, data:r});
+    toast('Report ready.');
+  } catch (e) {
+    if (e && e.code === 'not_granted') ai = null;
+    toast(e && e.code === 'rate_limited' ? 'Claude is busy. Try again in a minute.' : 'Couldn’t write the report right now.');
+    rerender();
+  }
+}
+
+/* ======================= events ======================= */
+document.addEventListener('click', e => {
+  if (view.name === 'session' && $('#stage').classList.contains('dim') && e.target.closest('#stage')) { e.preventDefault(); wake(); return; }
+  const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
+  const a = b.dataset.act, id = b.dataset.id;
+  switch (a) {
+    case 'leader': leader = b.dataset.v; lsSet('tt_leader', leader); paintLeader(); rerender(); break;
+    case 'settings': settingsForm(); break;
+    case 'savesettings': { const p = [$('#p1').value.trim() || 'Dad', $('#p2').value.trim() || 'Mom']; readAloud = $('#rd').checked; lsSet('tt_read', readAloud);
+      if (p[0] === p[1]) { toast('Give the two grown-ups different names.'); break; }
+      closeDlg(); if (p.join() !== parents().join()) save('settings', 'settings', {parents:p}); paintLeader(); rerender(); break; }
+    case 'addkid': kidForm(null); break;
+    case 'editkid': kidForm(id); break;
+    case 'swatch': dlg.dataset.color = b.dataset.v; dlg.querySelectorAll('.sw button').forEach(x => x.setAttribute('aria-pressed', x === b)); break;
+    case 'savekid': { const name = $('#kName').value.trim(), born = $('#kBorn').value;
+      if (!name || !/^\d{4}-\d{2}$/.test(born)) { toast('Add a name and birth month.'); break; }
+      const seeds = [...dlg.querySelectorAll('#seedC [aria-pressed=true]')].map(x => x.dataset.v);
+      const kid = id ? {...S.kids[id], name, born, color:dlg.dataset.color} : {name, born, color:dlg.dataset.color, created:Date.now(), explore:0.5};
+      const kidId = id || newId(); closeDlg(); save('kids', kidId, kid);
+      if (seeds.length) save('notes', newId(), {kind:'note', kid:kidId, by:leader, at:Date.now(), mood:null, topics:[], seeds, text:'Starting interests: ' + seeds.map(s => DOM[s].name).join(', ')});
+      break; }
+    case 'delkid': confirmBox(`Remove ${S.kids[id] ? S.kids[id].name : 'this kid'}? Their notes and memories stay saved but won’t show anywhere.`, 'delkid2', id); break;
+    case 'delkid2': closeDlg(); remove('kids', id); view = {name:'home'}; renderHome(); break;
+    case 'close': closeDlg(); break;
+    case 'home': renderHome(); window.scrollTo(0, 0); break;
+    case 'profile': renderProfile(id, 'map'); window.scrollTo(0, 0); break;
+    case 'tab': renderProfile(id, b.dataset.v); break;
+    case 'sparkle': { const v = b.dataset.v === 'auto' ? null : Number(b.dataset.v); save('kids', id, {...S.kids[id], sparkle:v}); break; }
+    case 'start': startSession(id); break;
+    case 'toback': showBack(); break;
+    case 'flip': flip(); break;
+    case 'again': wake(); speak(T.deck[T.i].text); break;
+    case 'nudges': wake(); $('#nudge').classList.toggle('on'); break;
+    case 'react': { const l = T && T.log[T.i]; if (!l) break; const on = b.getAttribute('aria-pressed') !== 'true'; l.react = on ? b.dataset.v : null;
+      b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b && on)); break; }
+    case 'next': nextCard(); break;
+    case 'endsess': endSession(false); break;
+    case 'closestage': closeStage(); break;
+    case 'memory': stopSpeak(); wake(); memoryForm(); break;
+    case 'savemem': { const ans = $('#memA').value.trim(); if (!ans) { toast('Write what they said first.'); break; }
+      const c = T.deck[T.i]; closeDlg(); save('memories', newId(), {kid:T.kid.id, by:leader, at:Date.now(), prompt:c.text, answer:ans, age:ageOf(T.kid)}); toast('Saved to the memory book.'); break; }
+    case 'note': noteForm(id); break;
+    case 'skipnote': closeDlg(); closeStage(); break;
+    case 'chip': { if (b.dataset.one) b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b && b.getAttribute('aria-pressed') !== 'true')); else b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'); break; }
+    case 'savenote': { const mood = (dlg.querySelector('#moodC [aria-pressed=true]') || {dataset:{}}).dataset.v || null;
+      const topics = [...dlg.querySelectorAll('#topC [aria-pressed=true]')].map(x => x.dataset.v).concat($('#topNew').value.split(',').map(s => s.trim()).filter(Boolean).map(s => s.slice(0, 30)));
+      const text = $('#noteT').value.trim(), priv = $('#privN').checked;
+      if (!mood && !topics.length && !text) { toast('Pick a mood, a topic or write a line. Or tap Skip.'); break; }
+      const note = {kind:'note', kid:id, by:leader, at:Date.now(), mood, topics:[...new Set(topics)], text, session:T ? T.sid : null};
+      closeDlg(); save(priv && (mode !== 'db' || uid) ? 'priv' : 'notes', newId(), note); closeStage(); toast('Note saved.'); break; }
+    case 'mic': startMic(b); break;
+    case 'wonder': if (view.name === 'session' && T) { stopSpeak(); wake(); wonderForm(T.kid.id); } else wonderForm(id); break;
+    case 'savewonder': { const t = $('#wonA').value.trim(); if (!t) { toast('Write the question first.'); break; }
+      closeDlg(); save('wonders', newId(), {kid:id, by:leader, at:Date.now(), text:t, status:'open', doms:classify(t).slice(0, 2)}); toast('Saved to the wonder list.'); break; }
+    case 'found': foundForm(id); break;
+    case 'savefound': { const w = S.wonders[id]; if (!w) break; const how = (dlg.querySelector('#howC [aria-pressed=true]') || {dataset:{}}).dataset.v || null;
+      const found = $('#foundT').value.trim(); closeDlg(); save('wonders', id, {...w, status:'found', how, found, foundAt:Date.now()}); toast('Nice work, explorers!'); break; }
+    case 'delwonder': remove('wonders', id); break;
+    case 'askai': askWonder(id); break;
+    case 'readans': if (Q && Q.answer) speak(Q.answer.answer); break;
+    case 'savenext': if (Q && Q.answer) { const w = S.wonders[Q.answer.wid]; save('wonders', newId(), {kid:w.kid, by:leader, at:Date.now(), text:String(Q.answer.next_wonder), status:'open', doms:w.doms || []}); toast('Saved the next wonder.'); b.remove(); } break;
+    case 'ansdone': if (Q && Q.answer) { const w = S.wonders[Q.answer.wid]; save('wonders', Q.answer.wid, {...w, status:'found', how:'Asked Claude', found:String(Q.answer.answer), foundAt:Date.now()}); confetti(30); toast('Nice work, explorers!'); const kid = w.kid; closeStage(); renderProfile(kid, 'wonders'); } break;
+    case 'ans2quest': if (Q && Q.answer) { const w = S.wonders[Q.answer.wid]; const kid = w.kid; openBoard(kid); Q.mode = 'choose'; renderBoard(); const f = $('#qFocus'); if (f) f.value = w.text.slice(0, 60); } break;
+    case 'board': openBoard(id); break;
+    case 'qchoose': Q.mode = 'choose'; Q.opts = null; renderBoard(); break;
+    case 'qback': Q.mode = null; renderBoard(); break;
+    case 'qpick': { const o = Q.opts[Number(b.dataset.v)]; if (o) startQuest(Q.kid, o.t); break; }
+    case 'qai': { const f = ($('#qFocus') || {}).value; if (!f || !f.trim()) { toast('Tell us what you want to explore.'); break; } makeAiQuest(Q.kid, f.trim(), b); break; }
+    case 'readstep': { const q = activeQuest(Q.kid); if (q) speak(q.steps[Number(b.dataset.v)].kid); break; }
+    case 'qstep': { const q = S.quests[id]; if (!q || q.status !== 'active') break; const i = Number(b.dataset.v), steps = q.steps.map((s, j) => j === i ? {...s, done:!s.done, doneAt:!s.done ? Date.now() : null} : s);
+      save('quests', id, {...q, steps}); if (steps[i].done) { confetti(26); chime(2, false); } if (view.name === 'board') renderBoard(); break; }
+    case 'qfinish': { const q = S.quests[id]; if (q) save('quests', id, {...q, status:'done', doneAt:Date.now()}); confetti(60); chime(3, true); Q.mode = 'choose'; Q.opts = null; renderBoard(); break; }
+    case 'qdrop': confirmBox('Stop this quest? It stays in the history as unfinished.', 'qdrop2', id, 'Stop quest'); break;
+    case 'qdrop2': { closeDlg(); const q = S.quests[id]; if (q) save('quests', id, {...q, status:'dropped'}); break; }
+    case 'report': makeReport(id, b); break;
+  }
+});
+document.addEventListener('change', e => {
+  const t = e.target; if (t.dataset && t.dataset.act === 'explore') { const k = S.kids[t.dataset.id]; if (k) save('kids', t.dataset.id, {...k, explore:1 - Number(t.value) / 100}); }
+});
+document.addEventListener('keydown', e => {
+  if (view.name !== 'session' || dlg.open) return;
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('.backf')) { e.preventDefault(); flip(); }
+  else if (e.key === 'ArrowRight' && $('#cw.flipped')) nextCard();
+});
+dlg.addEventListener('close', () => stopMic());
+
+/* ======================= start ======================= */
+loadLocal(); paintLeader(); renderHome();
+(async () => {
+  const [d, u, t, dc, sm] = await Promise.all([use('db'), use('user'), use('tts'), use('dictation'), use('sample')]);
+  tts = t; dict = dc; ai = sm;
+  if (dc) { dc.onFinal(({text}) => { if (micTarget && text) micTarget.value = (micTarget.value ? micTarget.value.trimEnd() + ' ' : '') + text; }); dc.onState(({state}) => { if (state === 'idle' && micBtn) { micBtn.classList.remove('live'); micBtn.lastChild.textContent = ' Speak instead'; micBtn = null; } }); }
+  if (d) { db = d; mode = 'db'; try { uid = u ? await u.id() : null; } catch (e) { uid = null; } subscribe(); }
+  view.status = null; rerender();
+})();
+}

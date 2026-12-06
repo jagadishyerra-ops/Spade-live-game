@@ -406,7 +406,7 @@ function flip() {
   chime(T.lvl, c.type === 'gold'); if (T.lvl === 3 || c.type === 'gold') confetti(T.lvl === 3 ? 40 : 24);
   const last = T.i === T.deck.length - 1;
   $('#react').innerHTML = `<span>Grown-up: how did it land?</span>${[['lit','Lit up'],['into','Into it'],['meh','Meh']].map(([v, l]) => `<button data-act="react" data-v="${v}" aria-pressed="false">${l}</button>`).join('')}`;
-  $('#sctl').innerHTML = `<button class="btn ghost" data-act="nudges">Nudges</button><button class="btn ghost" data-act="again">Read again</button><button class="btn ghost" data-act="memory">Memory book</button><button class="btn ghost" data-act="wonder">Save a wonder</button><button class="btn" data-act="next">${last ? 'Finish' : 'Next card'}</button>`;
+  $('#sctl').innerHTML = `<button class="btn ghost" data-act="nudges">Nudges</button><button class="btn ghost" data-act="again">Read again</button><button class="btn ghost" data-act="memory">Memory</button><button class="btn ghost" data-act="wonder">Wonder</button><button class="btn" data-act="next">${last ? 'Finish' : 'Next card'}</button>`;
   const id = T.i, wait = readAloud ? 2500 : 3000 + c.text.length * 50;
   setTimeout(async () => { await speak(c.text); setTimeout(() => { if (T && T.i === id && view.name === 'session') lightsDown(); }, wait); }, T.lvl === 1 ? 300 : 750);
 }
@@ -440,7 +440,7 @@ function renderBoard() {
   if (Q.mode === 'choose' || !q) { renderChoices(k); return; }
   const done = (q.steps || []).filter(s => s.done).length, all = (q.steps || []).length;
   $('#stage').innerHTML = boardBar() + `<div class="board"><h2>${esc(q.title)}</h2><p class="sub">${esc(DOM[q.domain] ? DOM[q.domain].name : '')}${q.focus ? ' · ' + esc(q.focus) : ''} · ${done} of ${all} done</p>
-    <div class="tiles">${(q.steps || []).map((s, i) => `<div class="tile ${s.done ? 'done' : ''}"><span class="sn" style="background:${STAGECOL[s.stage] || '#6d5a78'}">${i + 1}. ${esc(STAGES[s.stage] || s.stage)}</span><p>${esc(s.kid)}</p><div class="tb"><button class="btn ghost sm" data-act="readstep" data-v="${i}">Read it</button><button class="btn sm" data-act="qstep" data-id="${esc(q.id)}" data-v="${i}" ${s.done ? 'style="background:#2f9a5e"' : ''}>${s.done ? 'Done ✓' : 'I did it!'}</button></div></div>`).join('')}</div>
+    <p class="swipe">Swipe to see all 4 steps</p><div class="tiles">${(q.steps || []).map((s, i) => `<div class="tile ${s.done ? 'done' : ''}"><span class="sn" style="background:${STAGECOL[s.stage] || '#6d5a78'}">${i + 1}. ${esc(STAGES[s.stage] || s.stage)}</span><p>${esc(s.kid)}</p><div class="tb"><button class="btn ghost sm" data-act="readstep" data-v="${i}">Read it</button><button class="btn sm" data-act="qstep" data-id="${esc(q.id)}" data-v="${i}" ${s.done ? 'style="background:#2f9a5e"' : ''}>${s.done ? 'Done ✓' : 'I did it!'}</button></div></div>`).join('')}</div>
     ${done === all ? `<div class="done" style="margin-top:24px">${pipSVG(3, 5)}<h2>Quest complete!</h2><button class="btn" data-act="qfinish" data-id="${esc(q.id)}" style="font-size:22px;padding:14px 30px">Finish and pick a new quest</button></div>` : `<div class="acts" style="justify-content:center;margin-top:24px"><button class="btn ghost" data-act="qchoose">See other quests</button></div>`}</div>`;
 }
 function questOptions(k) {
@@ -456,7 +456,7 @@ function questOptions(k) {
 function renderChoices(k) {
   Q.mode = 'choose'; Q.opts = Q.opts || questOptions(k);
   $('#stage').innerHTML = boardBar() + `<div class="board"><h2>Pick your next quest!</h2><p class="sub">A week of exploring, trying, making and teaching. You choose.</p>
-    <div class="choices">${Q.opts.map((o, i) => `<button class="choice" data-act="qpick" data-v="${i}"><span class="why">${esc(o.why)}</span><h3>${esc(o.t.title)}</h3><p>${esc(o.t.steps[0].kid)}</p><span class="btn" style="align-self:flex-start">Choose this one</span></button>`).join('')}
+    <p class="swipe">Swipe to see all quests</p><div class="choices">${Q.opts.map((o, i) => `<button class="choice" data-act="qpick" data-v="${i}"><span class="why">${esc(o.why)}</span><h3>${esc(o.t.title)}</h3><p>${esc(o.t.steps[0].kid)}</p><span class="btn" style="align-self:flex-start">Choose this one</span></button>`).join('')}
     ${ai ? `<div class="choice" style="cursor:default"><span class="why">Make your own with Claude</span><h3>Anything you love</h3><p>Tell us what you want to explore: volcanoes, trains, sharks, cooking…</p><input type="text" id="qFocus" maxlength="60" placeholder="I want to explore…"><button class="btn" data-act="qai" style="align-self:flex-start">Make my quest</button></div>` : ''}</div>
     ${activeQuest(k.id) ? `<div class="acts" style="justify-content:center;margin-top:24px"><button class="btn ghost" data-act="qback">Back to my quest</button></div>` : ''}</div>`;
 }

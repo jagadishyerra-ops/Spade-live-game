@@ -13,7 +13,7 @@
    COLOUR: morning-sky to warm-cream ground, sky-blue cards, coral accent, sunny highlights. TYPE: Baloo 2 + Nunito. LAYOUT: one card centre stage; kid pages in tabs. */
 :root{color-scheme:light;--bg:#fffaf0;--sky:#e8f5ff;--ink:#2a2342;--mute:#6f6886;--card:#ffffff;--line:#f0e4cc;--plum:#5b3f99;--sun:#ffc93c;--coral:#ff6b6b;--leaf:#3fb37f;--blue:#4aa8f0;--bar:#ff6b6b;--track:#fbefd6}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:linear-gradient(180deg,var(--sky) 0,var(--bg) 420px) no-repeat,var(--bg);color:var(--ink);font:17px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:linear-gradient(180deg,var(--sky) 0,var(--bg) 420px) no-repeat,var(--bg);color:var(--ink);font:18.5px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
 h1,h2,h3{font-family:"Baloo 2",Nunito,sans-serif;line-height:1.05;margin:0;text-wrap:balance}
 button,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none;min-height:44px;border-radius:14px}
@@ -116,7 +116,7 @@ main{padding:8px max(4vw,16px) 48px;max-width:1240px;margin:0 auto}
 .cardwrap:not(.flipped) .frontf{pointer-events:none}
 .lv1 .frontf{transform:none;opacity:0;transition:opacity .5s}.lv1 .flipped .frontf{opacity:1}.lv1 .flipped .backf{display:none}
 .ctype{font:800 16px Nunito,sans-serif;padding:4px 14px;border-radius:12px;color:#fff}
-.prompt{font:700 clamp(24px,4.2vw,44px)/1.12 "Baloo 2",sans-serif;text-wrap:balance}
+.prompt{font:700 clamp(30px,4.8vw,50px)/1.12 "Baloo 2",sans-serif;text-wrap:balance}
 .gold .frontf{background:linear-gradient(135deg,#fff3c4,#ffd76a 45%,#fff3c4);color:#2b1638;box-shadow:0 0 0 6px #ffc23d,0 12px 30px rgba(217,154,0,.5)}
 .react{display:flex;justify-content:center;align-items:center;gap:6px;flex-wrap:wrap;padding:0 16px 8px;font-size:14px;font-weight:800;color:var(--mute)}
 .react button{min-height:36px;padding:4px 12px;border:2px solid var(--line);border-radius:12px;font-weight:800;font-size:14px}.react button[aria-pressed=true]{background:var(--blue);border-color:var(--blue)!important;color:#fff;border-color:var(--plum)}
@@ -142,7 +142,7 @@ main{padding:8px max(4vw,16px) 48px;max-width:1240px;margin:0 auto}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:16px}
 .tile{background:var(--card);border-radius:28px;padding:20px;display:flex;flex-direction:column;gap:10px;box-shadow:0 8px 0 var(--line);text-align:left}
 .tile .sn{font:800 15px Nunito,sans-serif;color:#fff;align-self:flex-start;padding:3px 12px;border-radius:12px}
-.tile p{font:700 21px/1.25 "Baloo 2",sans-serif;margin:0;flex:1}
+.tile p{font:700 23px/1.25 "Baloo 2",sans-serif;margin:0;flex:1}
 .tile.done{background:#d9f2e1;color:#1d3b2a}.tile.done p{text-decoration:line-through;text-decoration-thickness:2px;opacity:.75}
 .tile .tb{display:flex;gap:8px;flex-wrap:wrap}
 .choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px}
@@ -171,6 +171,38 @@ textarea{min-height:110px;resize:vertical}
 .mic{display:inline-flex;align-items:center;gap:6px;font-weight:800;border:2px solid var(--line);padding:6px 14px;align-self:flex-start}.mic.live{background:var(--coral);color:#fff;border-color:var(--coral)}
 .chk{display:flex;gap:10px;align-items:center;font-weight:700}.chk input{width:22px;height:22px}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#2a2342;color:#fff;padding:12px 20px;border-radius:16px;font-weight:700;z-index:50;display:none;max-width:90vw}
+</style>
+<style>
+/* Phones: talk time and the Quest board fit one screen, no scrolling */
+#stage{height:100dvh}
+@media (max-width:600px){
+  body{font-size:18px}
+  header.top{padding:12px 14px 4px;gap:8px}header.top h1{font-size:32px}.lead>span{display:none}
+  main{padding:4px 14px 32px}
+  .kid{padding:18px;gap:12px}.kid h2{font-size:30px}
+  #stage.on{overflow:hidden}
+  .sbar{padding:8px 12px}.sbar .kn{font-size:20px}
+  .scene{display:flex;align-items:stretch;justify-content:center;min-height:0;padding:4px 12px 10px}
+  .cardwrap{width:100%;height:100%;aspect-ratio:auto;max-height:none}
+  .face{border-radius:26px;padding:22px 18px}
+  .prompt{font-size:clamp(30px,8.4vw,40px)}
+  .ctype{font-size:15px}
+  .react{padding:0 12px 6px;gap:5px;font-size:13px}.react span{width:100%;text-align:center}
+  .react button{min-height:38px;padding:4px 14px;font-size:15px}
+  .sctl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:0 12px calc(12px + env(safe-area-inset-bottom));min-height:0}
+  .sctl .btn{font-size:14px;padding:6px 4px;min-height:48px;line-height:1.15;border-radius:14px}
+  .sctl .btn:last-child{grid-column:1/-1;font-size:21px;min-height:56px}
+  .done h2{font-size:38px}.done .pip{width:min(46vw,190px)}
+  .board{padding:4px 12px 16px;display:flex;flex-direction:column;flex:1;min-height:0}
+  .board h2{font-size:34px;margin:2px 0}.board .sub{margin:0 0 12px;font-size:15px}
+  .tiles,.choices{display:flex;align-items:flex-start;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;padding:4px 2px 14px;min-height:0;scrollbar-width:none}
+  .tile,.choice{flex:0 0 84%;scroll-snap-align:center;min-height:0}
+  .tile p{font-size:24px}.choice h3{font-size:28px}
+  .swipe{text-align:center;color:var(--mute);font-size:14px;font-weight:700;margin:0 0 6px}
+  .board .acts{margin-top:8px!important}.board .done{margin-top:8px!important}.board .done .pip{width:110px}
+  .answer{padding:4px 14px 16px;gap:12px}.answer .a{padding:18px;font-size:21px}.answer .tryit,.answer .nextw{padding:14px 16px;font-size:17px}
+}
+@media (min-width:601px){.swipe{display:none}}
 </style>
 <dialog id="dlg"></dialog>
 <div id="toast" role="status"></div>

@@ -200,11 +200,14 @@ textarea{min-height:110px;resize:vertical}
   .tiles,.choices{display:flex;align-items:flex-start;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;padding:4px 2px 14px;min-height:0;scrollbar-width:none}
   .tile,.choice{flex:0 0 84%;scroll-snap-align:center;min-height:0}
   .tile p{font-size:24px}.choice h3{font-size:28px}
-  .swipe{text-align:center;color:var(--mute);font-size:14px;font-weight:700;margin:0 0 6px}
+  .pager{display:flex;align-items:center;justify-content:center;gap:14px;margin:2px 0 4px}
+  .pbtn{width:52px;height:52px;border-radius:50%;background:#fff;border:2px solid var(--line);font:800 30px/1 "Baloo 2",sans-serif;color:var(--blue);box-shadow:0 4px 12px rgba(74,168,240,.15)}
+  .pbtn:disabled{opacity:.3}
+  .pdots{display:flex;gap:6px}.pdot{width:12px;height:12px;min-height:0;border-radius:50%;background:#d6e6f5;padding:0}.pdot.on{background:var(--blue);width:26px;border-radius:6px}
   .board .acts{margin-top:8px!important}.board .done{margin-top:8px!important}.board .done .pip{width:110px}
   .answer{padding:4px 14px 16px;gap:12px}.answer .a{padding:18px;font-size:21px}.answer .tryit,.answer .nextw{padding:14px 16px;font-size:17px}
 }
-@media (min-width:601px){.swipe{display:none}}
+@media (min-width:601px){.pager{display:none}}
 </style>
 <dialog id="dlg"></dialog>
 <div id="toast" role="status"></div>

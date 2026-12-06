@@ -490,9 +490,21 @@ function renderBoard() {
   if (Q.mode === 'choose' || !q) { renderChoices(k); return; }
   const done = (q.steps || []).filter(s => s.done).length, all = (q.steps || []).length;
   $('#stage').innerHTML = boardBar() + `<div class="board"><h2>${esc(q.title)}</h2><p class="sub">${esc(DOM[q.domain] ? DOM[q.domain].name : '')}${q.focus ? ' · ' + esc(q.focus) : ''} · ${done} of ${all} done</p>
-    <p class="swipe">Swipe to see all 4 steps</p><div class="tiles">${(q.steps || []).map((s, i) => `<div class="tile ${s.done ? 'done' : ''}"><span class="sn" style="background:${STAGECOL[s.stage] || '#6d5a78'}">${i + 1}. ${esc(STAGES[s.stage] || s.stage)}</span><p>${esc(s.kid)}</p><div class="tb"><button class="btn ghost sm" data-act="readstep" data-v="${i}">Read it</button><button class="btn sm" data-act="qstep" data-id="${esc(q.id)}" data-v="${i}" ${s.done ? 'style="background:#2f9a5e"' : ''}>${s.done ? 'Done ✓' : 'I did it!'}</button></div></div>`).join('')}</div>
+    <div class="tiles">${(q.steps || []).map((s, i) => `<div class="tile ${s.done ? 'done' : ''}"><span class="sn" style="background:${STAGECOL[s.stage] || '#6d5a78'}">${i + 1}. ${esc(STAGES[s.stage] || s.stage)}</span><p>${esc(s.kid)}</p><div class="tb"><button class="btn ghost sm" data-act="readstep" data-v="${i}">Read it</button><button class="btn sm" data-act="qstep" data-id="${esc(q.id)}" data-v="${i}" ${s.done ? 'style="background:#2f9a5e"' : ''}>${s.done ? 'Done ✓' : 'I did it!'}</button></div></div>`).join('')}</div><div class="pager"><button class="pbtn" data-act="pg" data-v="-1" aria-label="Previous">‹</button><span class="pdots"></span><button class="pbtn" data-act="pg" data-v="1" aria-label="Next">›</button></div>
     ${done === all ? `<div class="done" style="margin-top:24px">${pipSVG(3, 5)}<h2>Quest complete!</h2><button class="btn" data-act="qfinish" data-id="${esc(q.id)}" style="font-size:22px;padding:14px 30px">Finish and pick a new quest</button></div>` : `<div class="acts" style="justify-content:center;margin-top:24px"><button class="btn ghost" data-act="qchoose">See other quests</button></div>`}</div>`;
+  setupPagers();
 }
+function setupPagers() {
+  document.querySelectorAll('#stage .pager').forEach(pg => {
+    const row = pg.previousElementSibling; if (!row) return; const n = row.children.length;
+    const dots = pg.querySelector('.pdots'); dots.innerHTML = Array.from({length:n}, (_, i) => `<button class="pdot" data-act="pgto" data-v="${i}" aria-label="Show ${i + 1} of ${n}"></button>`).join('');
+    const paint = () => { const w = row.children[0] ? row.children[0].getBoundingClientRect().width + 12 : 1, i = Math.min(n - 1, Math.round(row.scrollLeft / w));
+      pg.dataset.i = i; dots.querySelectorAll('.pdot').forEach((d, j) => d.classList.toggle('on', j === i));
+      pg.querySelector('[data-v="-1"]').disabled = i === 0; pg.querySelector('[data-v="1"]').disabled = i === n - 1; };
+    row.addEventListener('scroll', () => { clearTimeout(row._t); row._t = setTimeout(paint, 60); }, {passive:true}); paint();
+  });
+}
+function pageTo(pg, i) { const row = pg.previousElementSibling, c = row && row.children[i]; if (c) c.scrollIntoView({behavior:'smooth', inline:'center', block:'nearest'}); }
 function questOptions(k) {
   const sp = sparksOf(k.id), done = new Set(list('quests', k.id).map(q => q.title)), opts = [];
   const add = (d, why) => { const t = QUESTS.filter(q => q.domain === d && !done.has(q.title))[0] || QUESTS.find(q => q.domain === d); if (t && !opts.find(o => o.t.domain === d)) opts.push({t, why}); };
@@ -506,9 +518,10 @@ function questOptions(k) {
 function renderChoices(k) {
   Q.mode = 'choose'; Q.opts = Q.opts || questOptions(k);
   $('#stage').innerHTML = boardBar() + `<div class="board"><h2>Pick your next quest!</h2><p class="sub">A week of exploring, trying, making and teaching. You choose.</p>
-    <p class="swipe">Swipe to see all quests</p><div class="choices">${Q.opts.map((o, i) => `<button class="choice" data-act="qpick" data-v="${i}"><span class="why">${esc(o.why)}</span><h3>${esc(o.t.title)}</h3><p>${esc(o.t.steps[0].kid)}</p><span class="btn" style="align-self:flex-start">Choose this one</span></button>`).join('')}
-    ${ai ? `<div class="choice" style="cursor:default"><span class="why">Make your own with Claude</span><h3>Anything you love</h3><p>Tell us what you want to explore: volcanoes, trains, sharks, cooking…</p><input type="text" id="qFocus" maxlength="60" placeholder="I want to explore…"><button class="btn" data-act="qai" style="align-self:flex-start">Make my quest</button></div>` : ''}</div>
+    <div class="choices">${Q.opts.map((o, i) => `<button class="choice" data-act="qpick" data-v="${i}"><span class="why">${esc(o.why)}</span><h3>${esc(o.t.title)}</h3><p>${esc(o.t.steps[0].kid)}</p><span class="btn" style="align-self:flex-start">Choose this one</span></button>`).join('')}
+    ${ai ? `<div class="choice" style="cursor:default"><span class="why">Make your own with Claude</span><h3>Anything you love</h3><p>Tell us what you want to explore: volcanoes, trains, sharks, cooking…</p><input type="text" id="qFocus" maxlength="60" placeholder="I want to explore…"><button class="btn" data-act="qai" style="align-self:flex-start">Make my quest</button></div>` : ''}</div><div class="pager"><button class="pbtn" data-act="pg" data-v="-1" aria-label="Previous">‹</button><span class="pdots"></span><button class="pbtn" data-act="pg" data-v="1" aria-label="Next">›</button></div>
     ${activeQuest(k.id) ? `<div class="acts" style="justify-content:center;margin-top:24px"><button class="btn ghost" data-act="qback">Back to my quest</button></div>` : ''}</div>`;
+  setupPagers();
 }
 function startQuest(kidId, t, extra) {
   const cur = activeQuest(kidId); if (cur) save('quests', cur.id, {...stripId(cur), status:'dropped'});
@@ -677,6 +690,8 @@ document.addEventListener('click', e => {
     case 'ansdone': if (Q && Q.answer) { const w = S.wonders[Q.answer.wid]; save('wonders', Q.answer.wid, {...w, status:'found', how:'Asked Claude', found:String(Q.answer.answer), foundAt:Date.now()}); confetti(30); toast('Nice work, explorers!'); const kid = w.kid; closeStage(); renderProfile(kid, 'wonders'); } break;
     case 'ans2quest': if (Q && Q.answer) { const w = S.wonders[Q.answer.wid]; const kid = w.kid; openBoard(kid); Q.mode = 'choose'; renderBoard(); const f = $('#qFocus'); if (f) f.value = w.text.slice(0, 60); } break;
     case 'board': openBoard(id); break;
+    case 'pg': { const pg = b.closest('.pager'); pageTo(pg, Number(pg.dataset.i || 0) + Number(b.dataset.v)); break; }
+    case 'pgto': pageTo(b.closest('.pager'), Number(b.dataset.v)); break;
     case 'qchoose': Q.mode = 'choose'; Q.opts = null; renderBoard(); break;
     case 'qback': Q.mode = null; renderBoard(); break;
     case 'qpick': { const o = Q.opts[Number(b.dataset.v)]; if (o) startQuest(Q.kid, o.t); break; }

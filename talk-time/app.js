@@ -743,19 +743,28 @@ async function verifyCode(b) {
   if (error) { b.disabled = false; toast('That code didn’t work. Check it or request a new email.'); }
 }
 function renderFamilySetup() {
-  authShell(`<h2>Set up your family</h2><p>Start a family space, or join the one your partner already made.</p>
+  authShell(`<h2>Set up your family</h2><p>If your partner already set up Talk Time, use <strong>Join my partner</strong> with the code from their Settings. Only the first parent should tap Start.</p>
     <div class="grid2" style="margin-top:8px"><div class="panel" style="background:#f5f9ff"><h3>Start our family</h3><label class="f">Family name<input type="text" id="famName" maxlength="60" placeholder="The Yerra family"></label><button class="btn" data-act="mkfam" style="margin-top:12px">Create</button></div>
     <div class="panel" style="background:#f5f9ff"><h3>Join my partner</h3><label class="f">Invite code<input type="text" id="famCode" maxlength="6" placeholder="ABC123" style="text-transform:uppercase;letter-spacing:3px"></label><button class="btn" data-act="joinfam" style="margin-top:12px">Join</button></div></div>
     <p class="empty" style="margin-top:12px">Signed in as ${esc(user && user.email || '')}. <button class="btn ghost sm" data-act="signout">Sign out</button></p>`);
 }
+async function rpcAuthed(name, args) {
+  const {data:{session}} = await sb.auth.getSession();
+  if (!session) return {error:{message:'signed out'}, signedOut:true};
+  let r = await sb.rpc(name, args);
+  if (r.error && (r.status === 401 || r.error.code === '42501')) { await sb.auth.refreshSession().catch(() => {}); r = await sb.rpc(name, args); }
+  return r;
+}
 async function makeFamily(b) {
-  b.disabled = true; const {data, error} = await sb.rpc('create_family', {p_name:($('#famName').value || '').trim()});
+  b.disabled = true; const {data, error, signedOut} = await rpcAuthed('create_family', {p_name:($('#famName').value || '').trim()});
+  if (signedOut) { toast('You’ve been signed out. Please sign in again.'); renderAuth(); return; }
   if (error || !data || !data.length) { b.disabled = false; toast('Couldn’t create the family. Try again.'); return; }
   await afterSignIn();
 }
 async function joinFamily(b) {
   const code = ($('#famCode').value || '').trim().toUpperCase(); if (code.length < 6) { toast('Enter the 6-character code.'); return; }
-  b.disabled = true; const {error} = await sb.rpc('join_family', {p_code:code});
+  b.disabled = true; const {error, signedOut} = await rpcAuthed('join_family', {p_code:code});
+  if (signedOut) { toast('You’ve been signed out. Please sign in again.'); renderAuth(); return; }
   if (error) { b.disabled = false; toast(/not found/i.test(error.message) ? 'That invite code wasn’t found.' : 'Couldn’t join. Try again.'); return; }
   await afterSignIn();
 }
@@ -784,7 +793,8 @@ function subscribeSb() {
   }).subscribe();
 }
 async function afterSignIn() {
-  const {data, error} = await sb.from('family_members').select('family_id, families(id,name,invite_code)').eq('user_id', user.id).limit(1);
+  const {data, error} = await sb.from('family_members').select('family_id, families(id,name,invite_code,created_at)').eq('user_id', user.id);
+  if (data) data.sort((x, y) => String((x.families || {}).created_at).localeCompare(String((y.families || {}).created_at)));
   if (error) { authShell('<h2>Can’t reach Talk Time</h2><p>Check your connection and reload the page.</p>'); return; }
   if (!data.length || !data[0].families) { renderFamilySetup(); return; }
   fam = data[0].families; mode = 'sb'; view = {name:'home'};
@@ -800,7 +810,7 @@ async function moveLocal() {
   lsSet('tt_moved', true); await loadFamily(); renderHome(); toast('Done. Everything now syncs with your family.');
 }
 async function initSb() {
-  sb = window.supabase.createClient(SB_URL, SB_KEY, {auth:{persistSession:true, autoRefreshToken:true, detectSessionInUrl:true}});
+  sb = window.supabase.createClient(SB_URL, SB_KEY, {auth:{persistSession:true, autoRefreshToken:true, detectSessionInUrl:true, lock:async (name, timeout, fn) => await fn()}});
   $('#app').innerHTML = '<p class="status">Loading…</p>';
   sb.auth.onAuthStateChange((ev, s) => { if (s && s.user && !user) { user = s.user; setTimeout(afterSignIn, 0); } });
   const {data:{session}} = await sb.auth.getSession();

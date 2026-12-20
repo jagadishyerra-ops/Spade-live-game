@@ -489,22 +489,38 @@ function chooseSparkDomain(k) {
   const cands = least.filter(s => s.tries <= minT + 1);
   return {dom:cands[Math.floor(Math.random() * cands.length)].id, why:'explore'};
 }
+const LIGHT = ['imag','story','game','find','teach','wond'];
+function deckTools(k, taken) {
+  const bands = bandsFor(k), used = usedCards(k.id), dial = typeof k.depth === 'number' ? k.depth : 0.5, out = [];
+  const add = (types, extra) => { const c = pick(bands, x => types.includes(x.type), used, taken, k); if (c) { taken.add(c.id); out.push(Object.assign({}, c, extra || {})); return true; } return false; };
+  const usedDoms = new Set();
+  const spark = () => { let sd = chooseSparkDomain(k), tries = 0; while (usedDoms.has(sd.dom) && tries++ < 6) sd = chooseSparkDomain(k);
+    usedDoms.add(sd.dom); const c = pick(bands, x => x.spark && x.dom === sd.dom, used, taken, k) || pick(bands, x => x.spark, used, taken, k);
+    if (c) { taken.add(c.id); out.push(Object.assign({}, c, {why:sd.why})); } };
+  const deepOrLight = (deepTypes) => add(Math.random() < 0.25 + 0.6 * dial ? deepTypes : LIGHT);
+  return {out, add, spark, deepOrLight, dial};
+}
 function buildDeck(k) {
-  const band = bandOf(k), bands = bandsFor(k), used = usedCards(k.id), taken = new Set(), deck = [], dial = typeof k.depth === 'number' ? k.depth : 0.5;
-  const add = (f, extra) => { const c = pick(bands, f, used, taken, k); if (c) { taken.add(c.id); deck.push(Object.assign({}, c, extra || {})); } };
-  const ofType = ts => c => ts.includes(c.type);
-  const sd = chooseSparkDomain(k);
-  const spark = () => { add(c => c.spark && c.dom === sd.dom, {why:sd.why}); if (!deck.find(c => c.spark)) add(c => c.spark); };
-  add(ofType(((k.topicsOff || []).includes('silly')) ? ['imag','find','teach','wond'] : ['warm']));
-  if (band === 's') { spark(); add(ofType(['find','imag','story','game','teach','wond'])); }
-  else if (band === 'm') { spark(); add(ofType(Math.random() < 0.25 + 0.6 * dial ? ['refl'] : ['imag','story','game','teach','wond','find'])); }
-  else { add(ofType(Math.random() < 0.35 + 0.65 * dial ? ['refl'] : ['imag','game','story'])); spark(); }
+  const band = bandOf(k), taken = new Set(), {out:deck, add, spark, deepOrLight, dial} = deckTools(k, taken);
+  add(((k.topicsOff || []).includes('silly')) ? ['imag','find','teach','wond'] : ['warm']);
+  if (band === 's') {          // about 7 cards, play first
+    spark(); add(['find','imag','story','game']); add(['teach','wond','find']); spark(); add(['askp','find','game']);
+  } else if (band === 'm') {   // about 10 cards
+    spark(); add(LIGHT); deepOrLight(['refl']); spark(); add(['game','find','story']); deepOrLight(['refl','askp']); add(['askp','teach','wond']);
+  } else {                     // about 10 cards, more real talk
+    deepOrLight(['refl']); spark(); add(['imag','game','story']); deepOrLight(['refl']); spark(); add(['askp','teach']); deepOrLight(['refl','askp']);
+  }
   const q = activeQuest(k.id), open = openWonders(k.id).filter(w => w.at < Date.now() - 3 * DAY);
   if (q) deck.push({id:'qc-' + q.id, type:'qcheck', tags:['discovery'], depth:1, dom:q.domain, text:`Quest check-in! How is your ${q.title} quest going? What have you found out so far?`});
-  else if (open.length && Math.random() < 0.4) { const w = open[Math.floor(Math.random() * open.length)]; deck.push({id:'wc-' + w.id, type:'wcheck', tags:['imagination'], depth:1, dom:(w.doms || [])[0] || null, text:'Remember when you wondered: “' + w.text + '”? Want to find out together this week?'}); }
-  else { const r = Math.random(), g = {s:0.1, m:0.2, l:0.25}[band] * (0.5 + dial); if (r < g) add(ofType(['gold'])); else if (r < g + 0.4) add(ofType(['askp','teach'])); }
-  add(ofType(['close']));
+  if (open.length && Math.random() < 0.5) { const w = open[Math.floor(Math.random() * open.length)]; deck.push({id:'wc-' + w.id, type:'wcheck', tags:['imagination'], depth:1, dom:(w.doms || [])[0] || null, text:'Remember when you wondered: “' + w.text + '”? Want to find out together this week?'}); }
+  { const r = Math.random(), g = {s:0.15, m:0.3, l:0.4}[band] * (0.5 + dial); if (r < g) add(['gold']); }
+  add(['close']);
   return deck;
+}
+function moreCards(k, deck) {
+  const taken = new Set(deck.map(c => c.id)), t = deckTools(k, taken);
+  t.add(LIGHT); t.spark(); t.deepOrLight(bandOf(k) === 's' ? ['askp','find'] : ['refl','askp']);
+  return t.out;
 }
 function startSession(id) {
   const k0 = S.kids[id]; if (!k0) return;
@@ -571,12 +587,13 @@ function endSession(finished) {
   stopSpeak(); if (!T) return; logSecs();
   const k = T.kid, cards = T.log.filter(Boolean).map(({t0, ...rest}) => rest);
   if (!cards.length) { closeStage(); return; }
-  const sid = newId(); T.sid = sid;
+  const sid = T.sid || newId(); T.sid = sid;
   save('sessions', sid, {kid:k.id, by:leader, at:Date.now(), cards});
   const lit = cards.filter(c => c.react === 'lit' && c.dom).map(c => DOM[c.dom] && DOM[c.dom].name).filter(Boolean);
   $('#stage').className = 'on lv' + T.lvl;
   $('#stage').innerHTML = `<div class="scene"><div class="done">${pipSVG(T.lvl, T.leaves)}<h2>${finished ? 'Talk time done!' : 'Nice talking!'}</h2><p style="margin:0;font-size:20px">See you tomorrow, ${esc(k.name)}.</p>${lit.length ? `<p style="margin:0;font-weight:800;color:var(--mute)">Sparks tonight: ${esc([...new Set(lit)].join(', '))}</p>` : ''}
-    <div class="acts" style="justify-content:center;margin-top:10px"><button class="btn" data-act="note" data-id="${esc(k.id)}">Grown-up: add a quick note</button><button class="btn ghost" data-act="closestage">Later</button></div></div></div>`;
+    <div class="acts" style="justify-content:center;margin-top:10px"><button class="btn more" data-act="extend" style="font-size:20px;padding:12px 24px">3 more cards!</button></div>
+    <div class="acts" style="justify-content:center;margin-top:4px"><button class="btn" data-act="note" data-id="${esc(k.id)}">Grown-up: add a quick note</button><button class="btn ghost" data-act="closestage">Later</button></div></div></div>`;
   if (finished && T.lvl >= 2) { confetti(36); chime(T.lvl, false); }
 }
 function closeStage() { stopSpeak(); T = null; Q = null; $('#stage').classList.remove('on'); $('#stage').innerHTML = ''; document.body.style.overflow = ''; view = {name:'home'}; renderHome(); }
@@ -756,6 +773,8 @@ document.addEventListener('click', e => {
       b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b && on)); break; }
     case 'next': nextCard(); break;
     case 'more': tellMore(); break;
+    case 'extend': { if (!T) break; const extra = moreCards(S.kids[T.kid.id] ? {...S.kids[T.kid.id], id:T.kid.id} : T.kid, T.deck); if (!extra.length) { toast('That’s every card for now!'); break; }
+      T.deck.push(...extra); T.i = T.deck.length - extra.length; showBack(); break; }
     case 'vote': { const k = S.kids[T.kid.id]; if (!k) break; const c = T.deck[T.i], on = b.getAttribute('aria-pressed') !== 'true', votes = {...(k.votes || {})};
       if (on) votes[c.id] = b.dataset.v; else delete votes[c.id];
       b.parentElement.querySelectorAll('.thumb').forEach(x => x.setAttribute('aria-pressed', x === b && on));

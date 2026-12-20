@@ -193,6 +193,14 @@ function renderHome() {
       <ul><li><strong>Talk time:</strong> one card at a time, read aloud, then the screen dims so you can just talk.</li><li><strong>Passion map:</strong> every card, wonder, note and quest feeds a map of what they love, across 12 areas.</li><li><strong>Spark Quests:</strong> week-long mini-projects with reading, math and making built in. They pick, you guide.</li><li><strong>Wonders:</strong> questions you can’t answer get saved and explored together.</li></ul>
       <button class="btn" data-act="addkid" style="font-size:20px;padding:14px 26px">Add your first kid</button></div><div>${pipSVG(3, 3)}</div></section>`;
   } else {
+    const hr = new Date().getHours(), greet = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
+    const open = lsGet('tt_howopen', false), names = kids.map(k => k.name);
+    const who = names.length === 1 ? names[0] : names.slice(0, -1).join(', ') + ' or ' + names[names.length - 1];
+    h += `<section class="hero welcome"><div class="wtext"><p class="hi">${greet}, ${esc(leader)}!</p><h2>Who’s talking tonight?</h2>
+      <p>Fifteen minutes of real talk with ${esc(who)}. Flip a card, listen, and see what lights them up.</p>
+      <button class="btn ghost sm" data-act="howto" aria-expanded="${open}">${open ? 'Hide how it works' : 'How Talk Time works'}</button>
+      ${open ? `<ul class="how"><li><strong>Talk time:</strong> one card at a time, read aloud, then the screen dims so you can just talk.</li><li><strong>Riddle round:</strong> three guessing games in the middle of every talk.</li><li><strong>Passion map:</strong> reactions, wonders, notes and quests build a picture of what each kid loves.</li><li><strong>Spark Quests:</strong> week-long projects with reading, math and making. They pick, you guide.</li><li><strong>Wonders:</strong> questions nobody can answer get saved and explored together.</li></ul>` : ''}</div>
+      <div class="wbud">${window.buddySVG ? window.buddySVG('bear', 'happy', 'pip b2') : ''}</div></section>`;
     h += `<div class="kids">` + kids.map(k => {
       const last = kidSessions(k.id)[0], sp = sparksOf(k.id), q = activeQuest(k.id);
       const top = sp.top[0], rise = sp.rising[0];
@@ -826,6 +834,7 @@ document.addEventListener('click', e => {
     case 'close': closeDlg(); break;
     case 'home': renderHome(); window.scrollTo(0, 0); break;
     case 'profile': renderProfile(id, 'dash'); window.scrollTo(0, 0); break;
+    case 'howto': lsSet('tt_howopen', !lsGet('tt_howopen', false)); renderHome(); break;
     case 'kidset': renderProfile(id, 'setup'); window.scrollTo(0, 0); break;
     case 'tab': renderProfile(id, b.dataset.v); break;
     case 'sparkle': { const v = b.dataset.v === 'auto' ? null : Number(b.dataset.v); save('kids', id, {...S.kids[id], sparkle:v}); break; }

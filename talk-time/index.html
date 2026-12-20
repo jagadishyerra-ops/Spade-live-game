@@ -242,6 +242,20 @@ textarea{min-height:110px;resize:vertical}
   .tile2 b{font-size:34px}
 }
 #stage.on ~ #toast{bottom:auto;top:64px}
+/* Riddle cards */
+.rprev{margin:0;padding:0 0 0 1.2em;text-align:left;font-size:clamp(15px,2vw,19px);color:var(--mute);font-weight:700;max-width:560px}
+.rprev li{margin:2px 0}
+.rbtns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:4px}
+.rbtn{font:800 17px Nunito,sans-serif;padding:10px 18px;min-height:48px;border-radius:16px;border:2px solid #b9a5f0;color:#5b3f99;background:#f4efff}
+.rbtn.reveal{background:#7a4fe0;border-color:#7a4fe0;color:#fff}
+#stage.dim .rbtn{background:transparent;border-color:#6f5fa0;color:#e3d9ff}
+#stage.dim .rbtn.reveal{background:#7a4fe0;border-color:#7a4fe0;color:#fff}
+#stage.dim .rprev{color:#a99fc7}
+.ranswer{font:800 clamp(34px,6vw,58px)/1.05 "Baloo 2",sans-serif;color:#7a4fe0}
+#stage.dim .ranswer{color:#c9b6ff}
+.rfact{margin:0;font-size:clamp(16px,2.2vw,20px);max-width:600px}
+.prompt.rtalk{font-size:clamp(22px,3.4vw,34px)}
+@media (max-width:600px){.rbtn{font-size:15px;padding:8px 14px}.prompt.rtalk{font-size:22px}.rfact{font-size:15px}}
 .sbar .mute{width:44px;min-height:44px;border-radius:14px}
 .sbar .mute[aria-pressed=true]{background:#2a2342;color:#fff;border-color:#2a2342}
 .kgear{flex:none;color:var(--mute)}
@@ -256,6 +270,7 @@ textarea{min-height:110px;resize:vertical}
 <script src="/talk-time/cards.js"></script>
 <script src="/talk-time/spark.js"></script>
 <script src="/talk-time/follow.js"></script>
+<script src="/talk-time/riddles.js"></script>
 <script src="/talk-time/app.js"></script>
 </body>
 </html>

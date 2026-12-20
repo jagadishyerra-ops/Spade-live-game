@@ -34,17 +34,23 @@ function tagsOf(c) {
   return [...t];
 }
 CARDS.forEach(c => { c.tags = tagsOf(c); c.depth = DEPTH[c.type] ?? 1; });
+const RKIND = {who:'Who am I?', what:'What am I?', classic:'Riddle', turn:'Your turn'};
+const RIDDLES = (window.TT_RIDDLES || []).map(([id, bands, kind, dom, clues, answer, fact, talk]) => ({id, bands, type:'riddle', kind, dom, clues, answer, fact, talk, text:clues[0], tags:['riddles'], depth:0}));
+if (!CATS.find(c => c.id === 'riddles')) CATS.splice(1, 0, {id:'riddles', name:'Riddles & guessing'});
 function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 function followUps(c) {
+  if (c.type === 'riddle') return c.kind === 'turn' && c.talk ? [c.talk] : [];
   const pool = (c.spark && FOLLOW_DOM[c.dom] ? FOLLOW_DOM[c.dom].concat((FOLLOW.spark || FOLLOW.wond || []).slice(0, 2)) : FOLLOW[c.type] || FOLLOW.imag || []).slice();
   let h = hashStr(c.id || c.text); const out = [];
   while (pool.length && out.length < 3) { out.push(pool.splice(h % pool.length, 1)[0]); h = Math.imul(h ^ (h >>> 13), 2654435761) >>> 0; }
   return out;
 }
 const NUDGES = Object.assign({spark:['Get curious with them. Don’t lecture.', 'Ask: how could we find out?', 'Watch their face. Did it light up?'], qcheck:['Celebrate the effort, not the result.', 'Ask: what surprised you?']}, window.TT_NUDGES || {});
+TYPES.riddle = 'Riddle round'; NUDGES.riddle = ['Let them guess after every clue.', 'Stuck? Give your own extra hint.', 'No wrong answers. Ask: why did you guess that?'];
+NUDGES.rturn = ['Guess out loud, even silly guesses.', 'Ask for one more clue if you need it.', 'Tell them what made their clues good.'];
 const QUESTS = window.TT_QUESTS || [], SKILLS = window.TT_SKILLS || {}, STAGES = window.TT_STAGES || {};
 const STAGECOL = {explore:'#3d7bfd', try:'#e88a00', make:'#e0479b', teach:'#2f9a5e'};
-const TCOL = {warm:'#e88a00',imag:'#3d7bfd',refl:'#e8434a',story:'#159e8f',game:'#e0479b',askp:'#7a4fe0',find:'#2f9a5e',gold:'#b07c00',close:'#6d5a78',teach:'#0e7490',wond:'#4f46e5',wcheck:'#4f46e5',spark:'#d9480f',qcheck:'#2f9a5e'};
+const TCOL = {warm:'#e88a00',imag:'#3d7bfd',refl:'#e8434a',story:'#159e8f',game:'#e0479b',askp:'#7a4fe0',find:'#2f9a5e',gold:'#b07c00',close:'#6d5a78',teach:'#0e7490',wond:'#4f46e5',wcheck:'#4f46e5',spark:'#d9480f',qcheck:'#2f9a5e',riddle:'#7a4fe0'};
 const KCOLS = ['#ff5a5f','#3d7bfd','#2f9a5e','#e88a00','#7a4fe0','#e0479b'];
 const MOODS = [['lit','Lit up','#ffc23d'],['happy','Happy','#3fa66b'],['ok','Okay','#9db4c0'],['quiet','Quiet','#7a6a86'],['upset','Upset','#e8434a']];
 const TOPICS = ['Friends','School','Family','Feelings','Worries','Dreams','Animals','Nature','Space','Science','Building','Art','Music','Books','Numbers','Sports','Games','Cooking','Funny','Fairness'];
@@ -532,8 +538,25 @@ function buildDeck(k) {
   if (q) deck.push({id:'qc-' + q.id, type:'qcheck', tags:['discovery'], depth:1, dom:q.domain, text:`Quest check-in! How is your ${q.title} quest going? What have you found out so far?`});
   if (open.length && Math.random() < 0.5) { const w = open[Math.floor(Math.random() * open.length)]; deck.push({id:'wc-' + w.id, type:'wcheck', tags:['imagination'], depth:1, dom:(w.doms || [])[0] || null, text:'Remember when you wondered: “' + w.text + '”? Want to find out together this week?'}); }
   { const r = Math.random(), g = {s:0.15, m:0.3, l:0.4}[band] * (0.5 + dial); if (r < g) add(['gold']); }
+  if (!(k.topicsOff || []).includes('riddles')) {
+    const round = riddleRound(k, taken);
+    if (round.length) deck.splice(Math.min(3, deck.length), 0, ...round.map((r, i) => Object.assign({}, r, {round:i + 1, roundOf:round.length})));
+  }
   add(['close']);
   return deck;
+}
+function riddleRound(k, taken) {
+  const band = bandOf(k), bands = bandsFor(k), used = usedCards(k.id), votes = k.votes || {}, out = [];
+  const plan = band === 's' ? [['who','what'], ['who','what'], Math.random() < 0.4 ? ['turn'] : ['who','what']]
+    : band === 'm' ? [['who'], ['what'], Math.random() < 0.4 ? ['classic'] : Math.random() < 0.5 ? ['turn'] : ['who','what']]
+    : [['who','what'], ['classic'], Math.random() < 0.45 ? ['turn'] : ['classic','what']];
+  for (const kinds of plan) {
+    let pool = RIDDLES.filter(r => kinds.includes(r.kind) && bands.some(b => r.bands.includes(b)) && !taken.has(r.id) && votes[r.id] !== 'down');
+    const fresh = pool.filter(r => !used.has(r.id)); if (fresh.length) pool = fresh;
+    if (!pool.length) continue;
+    const r = pool[Math.floor(Math.random() * pool.length)]; taken.add(r.id); out.push(r);
+  }
+  return out;
 }
 function moreCards(k, deck) {
   const taken = new Set(deck.map(c => c.id)), t = deckTools(k, taken);
@@ -566,21 +589,33 @@ function showBack() {
   const c = T.deck[T.i], gold = c.type === 'gold';
   $('#stage').className = 'on lv' + T.lvl;
   $('#stage').innerHTML = stageTop() + `<div class="scene">
-    <div class="cardwrap ${gold ? 'gold' : ''}" id="cw"><div class="face backf" data-act="flip" role="button" tabindex="0" aria-label="Flip the card">${T.lvl >= 2 || gold ? pipSVG(T.lvl, T.leaves) : ''}<p>${gold ? 'A golden card!' : c.spark ? 'A spark card!' : T.i === 0 ? 'Tap to flip!' : 'Next card'}</p></div>
-    <div class="face frontf"><span class="ctype" style="background:${TCOL[c.type] || '#6d5a78'}">${esc(TYPES[c.type] || '')}${c.spark && DOM[c.dom] ? ' · ' + esc(DOM[c.dom].name) : ''}</span><div class="prompt">${esc(c.text)}</div></div></div></div>
+    <div class="cardwrap ${gold ? 'gold' : ''}" id="cw"><div class="face backf" data-act="flip" role="button" tabindex="0" aria-label="Flip the card">${T.lvl >= 2 || gold ? pipSVG(T.lvl, T.leaves) : ''}<p>${gold ? 'A golden card!' : c.type === 'riddle' ? (c.round === 1 ? 'Riddle round!' : 'Riddle ' + c.round + ' of ' + c.roundOf) : c.spark ? 'A spark card!' : T.i === 0 ? 'Tap to flip!' : 'Next card'}</p></div>
+    <div class="face frontf">${c.type === 'riddle' ? riddleFront(c, 1) : `<span class="ctype" style="background:${TCOL[c.type] || '#6d5a78'}">${esc(TYPES[c.type] || '')}${c.spark && DOM[c.dom] ? ' · ' + esc(DOM[c.dom].name) : ''}</span><div class="prompt">${esc(c.text)}</div>`}</div></div></div>
     <div class="react" id="react"></div><div class="sctl" id="sctl"></div>
     <div class="dimhint">Talking time. Tap anywhere when you’re ready.</div>
-    <div class="nudge" id="nudge" data-act="nudges" role="button" aria-label="Hide nudges"><h3>Just for you, grown-up <span style="float:right;font-size:15px">Tap to hide</span></h3><ul>${(c.nudges || NUDGES[c.type] || []).concat(c.why === 'explore' ? ['This is a new area for them. Notice if it sparks anything.'] : c.why === 'follow' ? ['This follows one of their sparks. Go deeper.'] : []).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`;
+    <div class="nudge" id="nudge" data-act="nudges" role="button" aria-label="Hide nudges"><h3>Just for you, grown-up <span style="float:right;font-size:15px">Tap to hide</span></h3><ul>${(c.nudges || (c.type === 'riddle' && c.kind === 'turn' ? NUDGES.rturn : NUDGES[c.type]) || []).concat(c.why === 'explore' ? ['This is a new area for them. Notice if it sparks anything.'] : c.why === 'follow' ? ['This follows one of their sparks. Go deeper.'] : []).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`;
   if (gold) chime(T.lvl, false);
+}
+function riddleFront(c, shown) {
+  const lab = `<span class="ctype" style="background:${TCOL.riddle}">Riddle ${c.round || 1} of ${c.roundOf || 1} · ${esc(RKIND[c.kind] || '')}</span>`;
+  if (c.kind === 'turn') return lab + `<div class="prompt">${esc(c.clues[0])}</div>`;
+  const multi = c.clues.length > 1, prev = c.clues.slice(0, shown - 1);
+  return lab + (prev.length ? `<ol class="rprev">${prev.map(x => `<li>${esc(x)}</li>`).join('')}</ol>` : '') +
+    `<div class="prompt">${esc(c.clues[shown - 1])}</div>` +
+    `<div class="rbtns">${multi && shown < c.clues.length ? `<button class="rbtn" data-act="clue">Next clue (${shown + 1} of ${c.clues.length})</button>` : ''}<button class="rbtn reveal" data-act="reveal">Reveal</button></div>`;
+}
+function riddleAnswer(c) {
+  return `<span class="ctype" style="background:${TCOL.riddle}">Riddle ${c.round || 1} of ${c.roundOf || 1} · The answer</span><div class="ranswer">${esc(c.answer)}!</div>` +
+    (c.fact ? `<p class="rfact"><strong>Fun fact:</strong> ${esc(c.fact)}</p>` : '') + (c.talk ? `<div class="prompt rtalk">${esc(c.talk)}</div>` : '');
 }
 function flip() {
   const cw = $('#cw'); if (!cw || cw.classList.contains('flipped')) return;
   const c = T.deck[T.i]; cw.classList.add('flipped');
-  T.log[T.i] = {id:c.id, dom:c.dom || null, spark:!!c.spark, text:c.text.slice(0, 140), tags:c.tags || [], t0:Date.now(), react:null, more:0};
+  T.log[T.i] = {id:c.id, dom:c.dom || null, spark:!!c.spark, text:(c.type === 'riddle' && c.answer ? 'Riddle: ' + c.answer : c.text).slice(0, 140), tags:c.tags || [], t0:Date.now(), react:null, more:0, clues:c.type === 'riddle' ? 1 : undefined};
   T.fu = followUps(c);
   chime(T.lvl, c.type === 'gold'); if (T.lvl === 3 || c.type === 'gold') confetti(T.lvl === 3 ? 40 : 24);
   const last = T.i === T.deck.length - 1;
-  const vote = ((S.kids[T.kid.id] || {}).votes || {})[c.id] || null, real = CARDS.some(x => x.id === c.id);
+  const vote = ((S.kids[T.kid.id] || {}).votes || {})[c.id] || null, real = CARDS.some(x => x.id === c.id) || RIDDLES.some(x => x.id === c.id);
   $('#react').innerHTML = `<span>Grown-up: how did it land?</span>${[['lit','Lit up'],['into','Into it'],['meh','Meh']].map(([v, l]) => `<button data-act="react" data-v="${v}" aria-pressed="false">${l}</button>`).join('')}` +
     (real ? `<span class="vsep" aria-hidden="true"></span><button class="thumb" data-act="vote" data-v="up" aria-pressed="${vote === 'up'}" aria-label="Good question, more like this" title="Good question">${THUMB}</button><button class="thumb down" data-act="vote" data-v="down" aria-pressed="${vote === 'down'}" aria-label="Not for us, show fewer like this" title="Not for us">${THUMB}</button>` : '');
   $('#sctl').innerHTML = `<button class="btn ghost" data-act="nudges">Nudges</button><button class="btn ghost" data-act="again">Hear it again</button><button class="btn ghost" data-act="memory">Memory</button><button class="btn ghost" data-act="wonder">Wonder</button>${T.fu.length ? `<button class="btn more" data-act="more">Tell me more!</button>` : ''}<button class="btn" data-act="next">${last ? 'Finish' : 'Next card'}</button>`;
@@ -756,7 +791,7 @@ Return JSON only: {"headline":"one sentence, under 14 words","sparks":[{"area":"
 
 /* ======================= events ======================= */
 document.addEventListener('click', e => {
-  if (view.name === 'session' && $('#stage').classList.contains('dim') && e.target.closest('#stage')) { e.preventDefault(); wake(); return; }
+  if (view.name === 'session' && $('#stage').classList.contains('dim') && e.target.closest('#stage') && !e.target.closest('.rbtn')) { e.preventDefault(); wake(); return; }
   const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
   const a = b.dataset.act, id = b.dataset.id;
   switch (a) {
@@ -797,6 +832,11 @@ document.addEventListener('click', e => {
       b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b && on)); break; }
     case 'next': nextCard(); break;
     case 'more': tellMore(); break;
+    case 'clue': { if (!T) break; const c = T.deck[T.i], l = T.log[T.i]; if (!l || c.type !== 'riddle') break; l.clues = Math.min(c.clues.length, (l.clues || 1) + 1);
+      $('#cw .frontf').innerHTML = riddleFront(c, l.clues); stopSpeak(); setTimeout(() => speak(c.clues[l.clues - 1]), 120); break; }
+    case 'reveal': { if (!T) break; const c = T.deck[T.i], l = T.log[T.i]; if (!l || c.type !== 'riddle') break; l.revealed = true;
+      $('#cw .frontf').innerHTML = riddleAnswer(c); confetti(T.lvl >= 2 ? 30 : 16); chime(2, false); stopSpeak();
+      setTimeout(() => speak(c.answer + '! ' + (c.fact ? 'Fun fact: ' + c.fact + ' ' : '') + (c.talk || '')), 150); break; }
     case 'mute': { muted = !muted; lsSet('tt_muted', muted); if (muted) stopSpeak(); b.outerHTML = muteBtn(); toast(muted ? 'Voice off. Chimes stay on.' : 'Voice on.'); break; }
     case 'extend': { if (!T) break; const extra = moreCards(S.kids[T.kid.id] ? {...S.kids[T.kid.id], id:T.kid.id} : T.kid, T.deck); if (!extra.length) { toast('That’s every card for now!'); break; }
       T.deck.push(...extra); T.i = T.deck.length - extra.length; showBack(); break; }

@@ -890,7 +890,7 @@ document.addEventListener('click', e => {
     case 'joinfam': joinFamily(b); break;
     case 'movelocal': closeDlg(); moveLocal(); break;
     case 'dismissmove': lsSet('tt_moved', true); renderHome(); break;
-    case 'signout': closeDlg(); sb.auth.signOut().finally(() => location.reload()); break;
+    case 'signout': closeDlg(); user = null; sb.auth.signOut().finally(() => location.reload()); break;
     case 'wonder': if (view.name === 'session' && T) { stopSpeak(); wake(); wonderForm(T.kid.id); } else wonderForm(id); break;
     case 'savewonder': { const t = $('#wonA').value.trim(); if (!t) { toast('Write the question first.'); break; }
       closeDlg(); save('wonders', newId(), {kid:id, by:leader, at:Date.now(), text:t, status:'open', doms:classify(t).slice(0, 2)}); toast('Saved to the wonder list.'); break; }
@@ -962,11 +962,20 @@ function renderAuth() {
     ${tile('sage', 'people', 'Both parents', 'Share kids, notes and quests. Private notes stay private.')}
   </section>
   <section class="lsign" id="signin"><h3>Start your family’s Talk Time</h3>
+    ${authNote ? `<p class="authnote" role="alert">${esc(authNote)}</p>` : ''}
     <p>Sign in with your email. Kids never need an account.</p>
     <label class="f">Your email<input type="text" id="auEmail" inputmode="email" autocomplete="email" placeholder="you@example.com"></label>
     <div class="acts" style="justify-content:flex-start;margin-top:12px"><button class="btn" data-act="sendcode">Email me a sign-in link</button><button class="btn ghost" data-act="skipauth">Try it on this device</button></div>
     <p class="empty" style="font-size:14px;margin-top:10px">Already set up by your partner? Sign in with your own email, then choose <strong>Join my partner</strong>.</p></section>
   </div>`;
+  if (authNote) { authNote = ''; setTimeout(() => { const el = $('#signin'); if (el) el.scrollIntoView({block:'start'}); }, 50); }
+}
+let authNote = '';
+function readLinkError() {
+  const q = new URLSearchParams((location.hash || '').replace(/^#/, '') + '&' + location.search.replace(/^\?/, ''));
+  const code = q.get('error_code') || q.get('error'); if (!code) return;
+  authNote = /expired|otp/i.test(code + ' ' + (q.get('error_description') || '')) ? 'That sign-in link expired or was already used. Links work once, for about an hour. Send yourself a new one below.' : 'That sign-in link didn’t work. Send yourself a new one below.';
+  try { history.replaceState(null, '', location.pathname); } catch (e) {}
 }
 async function sendCode(b) {
   const email = ($('#auEmail').value || '').trim(); if (!/^\S+@\S+\.\S+$/.test(email)) { toast('Enter a valid email.'); return; }
@@ -1052,9 +1061,13 @@ async function moveLocal() {
   lsSet('tt_moved', true); await loadFamily(); renderHome(); toast('Done. Everything now syncs with your family.');
 }
 async function initSb() {
+  readLinkError();
   sb = window.supabase.createClient(SB_URL, SB_KEY, {auth:{persistSession:true, autoRefreshToken:true, detectSessionInUrl:true, lock:async (name, timeout, fn) => await fn()}});
   $('#app').innerHTML = '<p class="status">Loading…</p>';
-  sb.auth.onAuthStateChange((ev, s) => { if (s && s.user && !user) { user = s.user; setTimeout(afterSignIn, 0); } });
+  sb.auth.onAuthStateChange((ev, s) => {
+    if (s && s.user && !user) { user = s.user; setTimeout(afterSignIn, 0); }
+    else if (ev === 'SIGNED_OUT' && user && mode === 'sb') { user = null; fam = null; mode = 'local'; if (sbChan) { try { sb.removeChannel(sbChan); } catch (e) {} sbChan = null; } stopSpeak(); $('#stage').classList.remove('on'); $('#stage').innerHTML = ''; document.body.style.overflow = ''; authNote = 'You were signed out. Sign in again to see your family.'; renderAuth(); }
+  });
   const {data:{session}} = await sb.auth.getSession();
   if (session) { if (!user) { user = session.user; afterSignIn(); } return; }
   if (lsGet('tt_skipauth', false)) { startLocal(); return; }

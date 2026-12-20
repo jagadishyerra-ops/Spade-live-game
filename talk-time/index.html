@@ -262,6 +262,31 @@ textarea{min-height:110px;resize:vertical}
 .talkhint{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0;font-size:14px;color:var(--mute);font-weight:700}
 .talkhint .mic{font-size:17px;padding:8px 18px;min-height:48px;border-color:var(--blue);color:var(--blue);background:#f1f7ff}
 .talkhint .mic.live{background:var(--coral);border-color:var(--coral);color:#fff}
+/* landing before sign-in */
+.land{display:flex;flex-direction:column;gap:18px}
+.lhero{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:24px;align-items:center;background:#fff;border:2px solid var(--line);border-radius:28px;padding:clamp(20px,4vw,40px)}
+.lhero .eyebrow{margin:0 0 6px;font-weight:800;color:var(--act);font-size:15px}
+.lhero h2{font-size:clamp(28px,4.6vw,46px);margin:0 0 10px}
+.lhero p{margin:0 0 16px}
+.lpeek{position:relative;padding:10px 10px 28px}
+.lcard{background:var(--cbg);border:2.5px solid var(--cline);border-radius:24px;padding:22px 20px;text-align:center;transform:rotate(-2.5deg);box-shadow:0 10px 30px rgba(80,70,50,.08)}
+.lcard p{margin:12px 0 0;font-weight:800;font-size:clamp(18px,2.4vw,24px);line-height:1.25;color:var(--ink)}
+.lbud{position:absolute;right:0;bottom:0;width:72px;height:72px;border-radius:50%;background:#fdebdf;border:3px solid #efbf9f;padding:4px}
+.lbud svg{width:100%;height:100%}
+.lsteps,.lsign{background:#fff;border:2px solid var(--line);border-radius:24px;padding:20px 22px}
+.lsteps h3,.lsign h3{font-size:24px;margin:0 0 10px}
+.lsteps ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.lsteps li{display:flex;gap:10px;align-items:flex-start}
+.lsteps b{flex:none;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:#e9f1eb;color:#5b8569;font-weight:900}
+.lgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.ltile{background:var(--cbg);border:2px solid var(--cline);border-radius:20px;padding:14px 16px}
+.ltile .lico{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:#fff;border:2px solid var(--cline);color:var(--cink);margin-bottom:6px}
+.ltile .lico svg{width:22px;height:22px}
+.ltile h3{font-size:18px;margin:0 0 2px}.ltile p{margin:0;font-size:15px;line-height:1.35}
+.lsign label{max-width:440px}.lsign p{margin:0 0 10px}
+@media (max-width:700px){.lhero{grid-template-columns:1fr}.lsteps ol{grid-template-columns:1fr}.lgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:600px){.lhero{padding:16px;gap:10px;border-radius:22px}.lhero h2{font-size:26px}.lpeek{padding:4px 8px 22px;max-width:340px}.lcard{padding:16px}.lcard p{font-size:18px}.lbud{width:56px;height:56px}
+  .ltile{padding:12px}.ltile h3{font-size:16px}.ltile p{font-size:14px}.lsteps,.lsign{padding:16px}.lsteps h3,.lsign h3{font-size:21px}}
 /* compact home on phones */
 @media (max-width:600px){
   header.top{flex-wrap:nowrap;padding:10px 12px;margin-bottom:8px;gap:8px}

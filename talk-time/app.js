@@ -881,6 +881,7 @@ document.addEventListener('click', e => {
       closeDlg(); save(priv && (mode !== 'db' || uid) ? 'priv' : 'notes', newId(), note); closeStage(); toast('Note saved.'); break; }
     case 'mic': startMic(b); break;
     case 'sendcode': sendCode(b); break;
+    case 'gotosign': { const el = $('#signin'); if (el) { el.scrollIntoView({behavior:'smooth', block:'start'}); setTimeout(() => { const i = $('#auEmail'); if (i) i.focus(); }, 400); } break; }
     case 'verifycode': verifyCode(b); break;
     case 'authback': renderAuth(); break;
     case 'skipauth': lsSet('tt_skipauth', true); startLocal(); break;
@@ -937,9 +938,35 @@ function localHasData() { const st = lsGet('tt_store', null); return !!(st && st
 function startLocal() { mode = 'local'; for (const c of COLS) S[c] = {}; loadLocal(); paintLeader(); renderHome(); }
 function authShell(inner) { view = {name:'auth'}; $('#app').innerHTML = `<section class="hero"><div>${inner}</div><div>${pipSVG(3, 3)}</div></section>`; }
 function renderAuth() {
-  authShell(`<h2>Welcome to Talk Time</h2><p>Sign in so your kids, notes and quests are saved safely and shared with your partner on any device.</p>
-    <label class="f" style="max-width:420px">Your email<input type="text" id="auEmail" inputmode="email" autocomplete="email" placeholder="you@example.com"></label>
-    <div class="acts" style="justify-content:flex-start;margin-top:12px"><button class="btn" data-act="sendcode">Email me a sign-in link</button><button class="btn ghost" data-act="skipauth">Use on this device only</button></div>`);
+  view = {name:'auth'};
+  const I = ICONS, P = PAL, tile = (pal, icon, title, text) => `<div class="ltile" style="--cbg:${P[pal].bg};--cline:${P[pal].line};--cink:${P[pal].ink}"><span class="lico">${I[icon] || ''}</span><h3>${title}</h3><p>${text}</p></div>`;
+  $('#app').innerHTML = `<div class="land">
+  <section class="lhero">
+    <div class="ltext"><p class="eyebrow">For kids ages 3–11 and their grown-ups</p>
+      <h2>15 minutes a day to really talk with your kids.</h2>
+      <p>Flip a card, the screen dims, and you just talk. Over the weeks, Talk Time shows you what lights each kid up and turns it into fun learning.</p>
+      <button class="btn" data-act="gotosign">Get started</button></div>
+    <div class="lpeek" aria-hidden="true"><div class="lcard" style="--cbg:${P.powder.bg};--cline:${P.powder.line};--cink:${P.powder.ink}"><span class="ctype">${I.cloud}<span>Imagine</span></span><p>If you could shrink to the size of a mouse, where would you go first?</p></div>
+      <div class="lbud">${window.buddySVG ? window.buddySVG('fox') : ''}</div></div>
+  </section>
+  <section class="lsteps"><h3>How a talk works</h3><ol>
+    <li><b>1</b><span><strong>Flip a card.</strong> It’s read aloud, so even little ones can play.</span></li>
+    <li><b>2</b><span><strong>The screen goes dark.</strong> No scrolling, just the two of you talking.</span></li>
+    <li><b>3</b><span><strong>Jot a one-minute note.</strong> Tap to talk instead of typing.</span></li></ol></section>
+  <section class="lgrid">
+    ${tile('lavender', 'question', 'Riddle round', 'Who am I?, What am I? and kid-made riddles in every talk.')}
+    ${tile('powder', 'cloud', 'Tell me more', 'Follow-up questions turn a good card into a real conversation.')}
+    ${tile('sage', 'leaf', 'Passion map', 'See which interests keep lighting up, from space to art to animals.')}
+    ${tile('butter', 'flag', 'Spark Quests', 'Week-long projects with reading, math and making. Kids pick.')}
+    ${tile('blush', 'heart', 'Memory book', 'Save their best answers to look back on years from now.')}
+    ${tile('sage', 'people', 'Both parents', 'Share kids, notes and quests. Private notes stay private.')}
+  </section>
+  <section class="lsign" id="signin"><h3>Start your family’s Talk Time</h3>
+    <p>Sign in with your email. Kids never need an account.</p>
+    <label class="f">Your email<input type="text" id="auEmail" inputmode="email" autocomplete="email" placeholder="you@example.com"></label>
+    <div class="acts" style="justify-content:flex-start;margin-top:12px"><button class="btn" data-act="sendcode">Email me a sign-in link</button><button class="btn ghost" data-act="skipauth">Try it on this device</button></div>
+    <p class="empty" style="font-size:14px;margin-top:10px">Already set up by your partner? Sign in with your own email, then choose <strong>Join my partner</strong>.</p></section>
+  </div>`;
 }
 async function sendCode(b) {
   const email = ($('#auEmail').value || '').trim(); if (!/^\S+@\S+\.\S+$/.test(email)) { toast('Enter a valid email.'); return; }

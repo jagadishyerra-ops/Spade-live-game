@@ -187,7 +187,7 @@ function renderHome() {
       const last = kidSessions(k.id)[0], sp = sparksOf(k.id), q = activeQuest(k.id);
       const top = sp.top[0], rise = sp.rising[0];
       const qd = q ? (q.steps || []).filter(s => s.done).length : 0;
-      return `<article class="kid" style="--kc:${esc(k.color || KCOLS[0])}"><div class="who"><div class="av" style="background:${esc(k.color || KCOLS[0])}">${esc((k.name || '?').slice(0,1).toUpperCase())}</div><div><h2>${esc(k.name)}</h2><div class="meta">Age ${ageOf(k)} · last talk ${esc(ago(last && last.at))}</div></div></div>
+      return `<article class="kid" style="--kc:${esc(k.color || KCOLS[0])}"><div class="who"><div class="av" style="background:${esc(k.color || KCOLS[0])}">${esc((k.name || '?').slice(0,1).toUpperCase())}</div><div style="flex:1"><h2>${esc(k.name)}</h2><div class="meta">Age ${ageOf(k)} · last talk ${esc(ago(last && last.at))}</div></div><button class="iconbtn kgear" data-act="kidset" data-id="${esc(k.id)}" aria-label="${esc(k.name)}'s settings" title="${esc(k.name)}'s settings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></button></div>
         <div class="kstat"><div><small>Top spark</small><b>${esc(top ? top.name : 'Still exploring')}</b>${rise ? `<small>Rising: ${esc(rise.name)}</small>` : ''}</div><div><small>Quest</small><b>${q ? esc(q.title) : 'None yet'}</b>${q ? `<small>${qd} of ${(q.steps || []).length} steps done</small>` : ''}</div></div>
         <button class="btn go" data-act="start" data-id="${esc(k.id)}">Start talk time</button>
         <div class="row"><button class="btn ghost" data-act="board" data-id="${esc(k.id)}">Quest board</button><button class="btn ghost" data-act="profile" data-id="${esc(k.id)}">Dashboard</button></div></article>`;
@@ -381,7 +381,7 @@ function noteForm(kidId) {
 /* ======================= voice ======================= */
 /* Voice: Claude voices where offered, otherwise the most natural voice this device has */
 const CLAUDE_VOICES = [['rounded','Rounded'],['buttery','Buttery'],['airy','Airy'],['glassy','Glassy']];
-let voicePref = lsGet('tt_voice', null);
+let voicePref = lsGet('tt_voice', null), muted = lsGet('tt_muted', false);
 function webVoices() { try { return ('speechSynthesis' in window) ? speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang)) : []; } catch (e) { return []; } }
 function rankVoice(v) {
   const n = v.name; let s = 0;
@@ -403,12 +403,13 @@ function pickWebVoice() {
 function useClaudeVoice() { return !!tts && (!voicePref || voicePref.kind === 'claude'); }
 async function speakWeb(text) {
   if (!('speechSynthesis' in window)) return;
-  try { await new Promise(res => { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text), v = pickWebVoice();
+  try { if (speechSynthesis.speaking || speechSynthesis.pending) { speechSynthesis.cancel(); await new Promise(r => setTimeout(r, 150)); } } catch (e) {}
+  try { await new Promise(res => { const u = new SpeechSynthesisUtterance(text), v = pickWebVoice();
     if (v) { u.voice = v; u.lang = v.lang; }
     u.rate = 0.96; u.pitch = 1.05; u.onend = res; u.onerror = res; speechSynthesis.speak(u); setTimeout(res, 25000); }); } catch (e) {}
 }
 async function speak(text, force) {
-  if (!readAloud && !force) return;
+  if ((!readAloud || muted) && !force) return;
   if (useClaudeVoice()) {
     try { await tts.speak(text, {rate:0.97, voice:(voicePref && voicePref.kind === 'claude') ? voicePref.name : 'rounded'}); return; }
     catch (e) { if (e && e.code === 'not_granted') tts = null; else return; }
@@ -429,15 +430,32 @@ function paintVoices() {
 }
 function stopSpeak() { try { tts && tts.stop(); } catch (e) {} try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) {} }
 let micTarget = null, micBtn = null;
+function webDictation() {
+  const R = window.SpeechRecognition || window.webkitSpeechRecognition; if (!R) return null;
+  let rec = null, onF = null, onS = null;
+  return {
+    start() { return new Promise((res, rej) => { try {
+      rec = new R(); rec.lang = 'en-US'; rec.continuous = true; rec.interimResults = false;
+      rec.onresult = e => { for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal && onF) onF({text:e.results[i][0].transcript.trim()}); };
+      rec.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') rej({code:'not_granted'}); };
+      rec.onend = () => { onS && onS({state:'idle'}); };
+      rec.start(); res(); } catch (err) { rej(err); } }); },
+    stop() { try { rec && rec.stop(); } catch (e) {} return Promise.resolve(); },
+    onFinal(f) { onF = f; }, onState(f) { onS = f; }
+  };
+}
 function startMic(btn) {
   if (!dict) return;
   if (micBtn) { stopMic(); return; }
   micTarget = document.getElementById(btn.dataset.target); micBtn = btn;
   dict.start().catch(e => { stopMic(); if (e && e.code === 'not_granted') { dict = null; document.querySelectorAll('.mic').forEach(m => m.remove()); } });
-  btn.classList.add('live'); btn.lastChild.textContent = ' Listening… tap to stop';
+  btn.classList.add('live'); btn.lastChild.textContent = ' Listening… tap when done';
 }
-function stopMic() { if (micBtn) { micBtn.classList.remove('live'); micBtn.lastChild.textContent = ' Speak instead'; } micBtn = null; micTarget = null; try { dict && dict.stop().catch(() => {}); } catch (e) {} }
-function micHTML(target) { return dict ? `<button type="button" class="mic" data-act="mic" data-target="${target}"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><rect x="8" y="2" width="8" height="13" rx="4"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4" stroke="currentColor" stroke-width="2" fill="none"/></svg> Speak instead</button>` : ''; }
+function stopMic() { if (micBtn) { micBtn.classList.remove('live'); micBtn.lastChild.textContent = ' Tap to talk'; } micBtn = null; micTarget = null; try { dict && dict.stop().catch(() => {}); } catch (e) {} }
+function micHTML(target) {
+  return dict ? `<div class="talkhint"><button type="button" class="mic" data-act="mic" data-target="${target}"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="8" y="2" width="8" height="13" rx="4"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4" stroke="currentColor" stroke-width="2" fill="none"/></svg> Tap to talk</button><span>Faster than typing: tap, say it, tap again.</span></div>`
+    : `<p class="talkhint"><span>Tip: tap the microphone on your keyboard to talk instead of typing.</span></p>`;
+}
 
 /* ======================= sound + confetti ======================= */
 let actx = null;
@@ -533,8 +551,11 @@ function startSession(id) {
   $('#stage').classList.add('on'); document.body.style.overflow = 'hidden';
   T.msg ? showMsg() : showBack();
 }
+function muteBtn() {
+  return `<button class="iconbtn mute" data-act="mute" aria-pressed="${muted}" aria-label="${muted ? 'Voice is off. Turn the voice on' : 'Turn the voice off'}" title="${muted ? 'Voice off' : 'Voice on'}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z" fill="currentColor"/>${muted ? '<path d="m16 9 5 6M21 9l-5 6"/>' : '<path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>'}</svg></button>`;
+}
 function stageTop(right) {
-  return `<div class="sbar"><span class="kn" style="color:${esc(T ? T.kid.color : 'inherit')}">${esc(T ? T.kid.name : '')}</span><div class="dots">${T && T.deck ? T.deck.map((_, i) => `<b class="${i <= T.i ? 'on' : ''}"></b>`).join('') : ''}</div>${right || `<button class="btn ghost" data-act="endsess" style="padding:6px 16px">Done</button>`}</div>`;
+  return `<div class="sbar"><span class="kn" style="color:${esc(T ? T.kid.color : 'inherit')}">${esc(T ? T.kid.name : '')}</span><div class="dots">${T && T.deck ? T.deck.map((_, i) => `<b class="${i <= T.i ? 'on' : ''}"></b>`).join('') : ''}</div>${right || `${muteBtn()}<button class="btn ghost" data-act="endsess" style="padding:6px 16px">Done</button>`}</div>`;
 }
 function showMsg() {
   $('#stage').className = 'on lv' + T.lvl;
@@ -562,9 +583,10 @@ function flip() {
   const vote = ((S.kids[T.kid.id] || {}).votes || {})[c.id] || null, real = CARDS.some(x => x.id === c.id);
   $('#react').innerHTML = `<span>Grown-up: how did it land?</span>${[['lit','Lit up'],['into','Into it'],['meh','Meh']].map(([v, l]) => `<button data-act="react" data-v="${v}" aria-pressed="false">${l}</button>`).join('')}` +
     (real ? `<span class="vsep" aria-hidden="true"></span><button class="thumb" data-act="vote" data-v="up" aria-pressed="${vote === 'up'}" aria-label="Good question, more like this" title="Good question">${THUMB}</button><button class="thumb down" data-act="vote" data-v="down" aria-pressed="${vote === 'down'}" aria-label="Not for us, show fewer like this" title="Not for us">${THUMB}</button>` : '');
-  $('#sctl').innerHTML = `<button class="btn ghost" data-act="nudges">Nudges</button><button class="btn ghost" data-act="again">Read again</button><button class="btn ghost" data-act="memory">Memory</button><button class="btn ghost" data-act="wonder">Wonder</button>${T.fu.length ? `<button class="btn more" data-act="more">Tell me more!</button>` : ''}<button class="btn" data-act="next">${last ? 'Finish' : 'Next card'}</button>`;
-  const id = T.i, wait = readAloud ? 2500 : 3000 + c.text.length * 50;
-  setTimeout(async () => { await speak(c.text); setTimeout(() => { const ll = T && T.log[id]; if (T && T.i === id && ll && !ll.more && view.name === 'session') lightsDown(); }, wait); }, T.lvl === 1 ? 300 : 750);
+  $('#sctl').innerHTML = `<button class="btn ghost" data-act="nudges">Nudges</button><button class="btn ghost" data-act="again">Hear it again</button><button class="btn ghost" data-act="memory">Memory</button><button class="btn ghost" data-act="wonder">Wonder</button>${T.fu.length ? `<button class="btn more" data-act="more">Tell me more!</button>` : ''}<button class="btn" data-act="next">${last ? 'Finish' : 'Next card'}</button>`;
+  lightsDown(true);
+  const id = T.i;
+  setTimeout(() => { if (T && T.i === id && !(T.log[id] || {}).more) speak(c.text); }, T.lvl === 1 ? 300 : 700);
 }
 const THUMB = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10v11H4a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1h3zm0 0 4-8a2.5 2.5 0 0 1 2.5 2.5V9h5.6a2 2 0 0 1 2 2.3l-1.3 8A2 2 0 0 1 17.8 21H7"/></svg>';
 function tellMore() {
@@ -576,10 +598,11 @@ function tellMore() {
   if (tag) { tag.textContent = 'Tell me more · ' + n + ' of ' + total; tag.style.background = '#ff6b6b'; }
   if (!T.fu.length) { const b = $('[data-act=more]'); if (b) b.remove(); }
   if (T.lvl >= 2) chime(2, false);
-  const id = T.i, mark = l.more, wait = readAloud ? 2500 : 3000 + q.length * 50;
-  setTimeout(async () => { await speak(q); setTimeout(() => { const ll = T && T.log[id]; if (T && T.i === id && ll && ll.more === mark && view.name === 'session') lightsDown(); }, wait); }, 250);
+  lightsDown(true);
+  const id = T.i, mark = l.more;
+  setTimeout(() => { const ll = T && T.log[id]; if (T && T.i === id && ll && ll.more === mark) speak(q); }, 250);
 }
-function lightsDown() { const st = $('#stage'), nu = $('#nudge'); if (view.name === 'session' && nu && !nu.classList.contains('on') && !dlg.open && $('#cw.flipped')) st.classList.add('dim'); }
+function lightsDown(now) { const st = $('#stage'), nu = $('#nudge'); if (view.name === 'session' && nu && !nu.classList.contains('on') && !dlg.open && (now || $('#cw.flipped'))) st.classList.add('dim'); }
 function wake() { $('#stage').classList.remove('dim'); }
 function logSecs() { const l = T && T.log[T.i]; if (l && l.t0 && !l.secs) l.secs = Math.round((Date.now() - l.t0) / 1000); }
 function nextCard() { stopSpeak(); if (!T) return; logSecs(); if (T.i < T.deck.length - 1) { T.i++; showBack(); } else endSession(true); }
@@ -762,17 +785,19 @@ document.addEventListener('click', e => {
     case 'close': closeDlg(); break;
     case 'home': renderHome(); window.scrollTo(0, 0); break;
     case 'profile': renderProfile(id, 'dash'); window.scrollTo(0, 0); break;
+    case 'kidset': renderProfile(id, 'setup'); window.scrollTo(0, 0); break;
     case 'tab': renderProfile(id, b.dataset.v); break;
     case 'sparkle': { const v = b.dataset.v === 'auto' ? null : Number(b.dataset.v); save('kids', id, {...S.kids[id], sparkle:v}); break; }
     case 'start': startSession(id); break;
     case 'toback': showBack(); break;
     case 'flip': flip(); break;
-    case 'again': { wake(); const p = $('#cw .frontf .prompt'); speak(p ? p.textContent : T.deck[T.i].text); break; }
+    case 'again': { const p = $('#cw .frontf .prompt'), txt = p ? p.textContent : T.deck[T.i].text; try { tts && tts.stop(); } catch (e) {} speak(txt, true); break; }
     case 'nudges': wake(); $('#nudge').classList.toggle('on'); break;
     case 'react': { const l = T && T.log[T.i]; if (!l) break; const on = b.getAttribute('aria-pressed') !== 'true'; l.react = on ? b.dataset.v : null;
       b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b && on)); break; }
     case 'next': nextCard(); break;
     case 'more': tellMore(); break;
+    case 'mute': { muted = !muted; lsSet('tt_muted', muted); if (muted) stopSpeak(); b.outerHTML = muteBtn(); toast(muted ? 'Voice off. Chimes stay on.' : 'Voice on.'); break; }
     case 'extend': { if (!T) break; const extra = moreCards(S.kids[T.kid.id] ? {...S.kids[T.kid.id], id:T.kid.id} : T.kid, T.deck); if (!extra.length) { toast('That’s every card for now!'); break; }
       T.deck.push(...extra); T.i = T.deck.length - extra.length; showBack(); break; }
     case 'vote': { const k = S.kids[T.kid.id]; if (!k) break; const c = T.deck[T.i], on = b.getAttribute('aria-pressed') !== 'true', votes = {...(k.votes || {})};
@@ -957,8 +982,8 @@ if (window.supabase && !window.claude) { paintLeader(); initSb().catch(() => sta
 else { loadLocal(); paintLeader(); renderHome(); }
 (async () => {
   const [d, u, t, dc, sm] = await Promise.all([use('db'), use('user'), use('tts'), use('dictation'), use('sample')]);
-  tts = t; dict = dc; ai = sm;
-  if (dc) { dc.onFinal(({text}) => { if (micTarget && text) micTarget.value = (micTarget.value ? micTarget.value.trimEnd() + ' ' : '') + text; }); dc.onState(({state}) => { if (state === 'idle' && micBtn) { micBtn.classList.remove('live'); micBtn.lastChild.textContent = ' Speak instead'; micBtn = null; } }); }
+  tts = t; dict = dc || webDictation(); ai = sm;
+  if (dict) { dict.onFinal(({text}) => { if (micTarget && text) micTarget.value = (micTarget.value ? micTarget.value.trimEnd() + ' ' : '') + text; }); dict.onState(({state}) => { if (state === 'idle' && micBtn) { micBtn.classList.remove('live'); micBtn.lastChild.textContent = ' Tap to talk'; micBtn = null; } }); }
   if (d) { db = d; mode = 'db'; try { uid = u ? await u.id() : null; } catch (e) { uid = null; } subscribe(); }
   view.status = null; rerender();
 })();

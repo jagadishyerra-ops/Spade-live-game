@@ -123,13 +123,17 @@ main{padding:8px max(4vw,16px) 48px;max-width:1240px;margin:0 auto}
 .sctl{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;padding:0 16px 20px;min-height:84px}
 .sctl .btn{font-size:18px;padding:12px 22px}
 /* Lights down: everything dims in place; the sentence never moves */
-#stage .sbar,#stage .react,#stage .sctl{transition:opacity 1.2s ease}
+#stage .sbar,#stage .react,#stage .sctl{transition:opacity .35s ease}
+#stage.dim .sbar,#stage.dim .react,#stage.dim .sctl{transition:opacity .9s ease}
+#stage{transition:background-color .45s ease}#stage.dim{transition:background-color 1.2s ease}
+#stage .frontf{transition:background-color .45s ease,color .45s ease,box-shadow .45s ease}
+#stage.dim .frontf{transition:background-color 1s ease,color 1s ease,box-shadow 1s ease}
 #stage.dim{background:#1b1530;cursor:pointer}
 #stage.dim .sbar,#stage.dim .react,#stage.dim .sctl{opacity:0;pointer-events:none}
 #stage.dim .frontf{background:#262040!important;color:#efe9ff!important;box-shadow:none!important}
 #stage.dim .ctype{opacity:.35;transition:opacity 1.6s}
-.dimhint{position:fixed;left:0;right:0;bottom:28px;text-align:center;color:#cfc6ea;font-size:15px;opacity:0;transition:opacity 1.6s ease 1s;pointer-events:none;z-index:24}
-#stage.dim .dimhint{opacity:.6}
+.dimhint{position:fixed;left:0;right:0;bottom:28px;text-align:center;color:#cfc6ea;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:24}
+#stage.dim .dimhint{opacity:.6;transition:opacity 1.2s ease 1s}
 .nudge{position:fixed;inset:auto 0 0;z-index:26;max-width:760px;margin:0 auto;cursor:pointer;background:var(--card);border-radius:24px 24px 0 0;padding:18px 22px 26px;box-shadow:0 -8px 30px rgba(0,0,0,.25);transform:translateY(110%);visibility:hidden;transition:transform .3s,visibility .3s}
 .nudge.on{transform:none;visibility:visible}.nudge h3{font-size:20px;color:var(--mute)}.nudge ul{margin:8px 0 0;padding-left:22px;font-size:19px;font-weight:700}
 .conf{position:fixed;inset:0;pointer-events:none;z-index:30}
@@ -183,7 +187,8 @@ textarea{min-height:110px;resize:vertical}
   .tabs{flex-wrap:wrap;overflow:visible}.tabs button{padding:6px 14px;font-size:16px;min-height:40px}
   .kid{padding:18px;gap:12px}.kid h2{font-size:30px}
   #stage.on{overflow:hidden}
-  .sbar{padding:8px 12px}.sbar .kn{font-size:20px}
+  .sbar{padding:8px 12px;gap:8px}.sbar .kn{font-size:20px;max-width:30vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .dots{gap:5px}.dots b{width:8px;height:8px}
   .scene{display:flex;align-items:stretch;justify-content:center;min-height:0;padding:4px 12px 10px}
   .cardwrap{width:100%;height:100%;aspect-ratio:auto;max-height:none}
   .face{border-radius:26px;padding:22px 18px}
@@ -237,6 +242,12 @@ textarea{min-height:110px;resize:vertical}
   .tile2 b{font-size:34px}
 }
 #stage.on ~ #toast{bottom:auto;top:64px}
+.sbar .mute{width:44px;min-height:44px;border-radius:14px}
+.sbar .mute[aria-pressed=true]{background:#2a2342;color:#fff;border-color:#2a2342}
+.kgear{flex:none;color:var(--mute)}
+.talkhint{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0;font-size:14px;color:var(--mute);font-weight:700}
+.talkhint .mic{font-size:17px;padding:8px 18px;min-height:48px;border-color:var(--blue);color:var(--blue);background:#f1f7ff}
+.talkhint .mic.live{background:var(--coral);border-color:var(--coral);color:#fff}
 </style>
 <dialog id="dlg"></dialog>
 <div id="toast" role="status"></div>

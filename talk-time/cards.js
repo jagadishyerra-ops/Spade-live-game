@@ -197,6 +197,6 @@ window.TT_CARDS = [
   ["c4","ml","close","What's one thing you learned about me tonight?"],
   ["c5","sml","close","Say one nice thing about each other."],
   ["c6","ml","close","Which card was the best tonight?"],
-  ["c7","s","close","Big hug, then say goodnight to Pip!"],
+  ["c7","s","close","Big hug, then say goodnight to your buddy!"],
   ["c8","l","close","Anything else on your mind before we stop?"]
 ];

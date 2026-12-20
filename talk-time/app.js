@@ -49,7 +49,7 @@ const NUDGES = Object.assign({spark:['Get curious with them. Don’t lecture.', 
 TYPES.riddle = 'Riddle round'; NUDGES.riddle = ['Let them guess after every clue.', 'Stuck? Give your own extra hint.', 'No wrong answers. Ask: why did you guess that?'];
 NUDGES.rturn = ['Guess out loud, even silly guesses.', 'Ask for one more clue if you need it.', 'Tell them what made their clues good.'];
 const QUESTS = window.TT_QUESTS || [], SKILLS = window.TT_SKILLS || {}, STAGES = window.TT_STAGES || {};
-const STAGECOL = {explore:'#3d7bfd', try:'#e88a00', make:'#e0479b', teach:'#2f9a5e'};
+const STAGECOL = {explore:'#5874a3', try:'#a97c1c', make:'#bf6b58', teach:'#5b8569'};
 const TCOL = {warm:'#e88a00',imag:'#3d7bfd',refl:'#e8434a',story:'#159e8f',game:'#e0479b',askp:'#7a4fe0',find:'#2f9a5e',gold:'#b07c00',close:'#6d5a78',teach:'#0e7490',wond:'#4f46e5',wcheck:'#4f46e5',spark:'#d9480f',qcheck:'#2f9a5e',riddle:'#7a4fe0'};
 const KCOLS = ['#ff5a5f','#3d7bfd','#2f9a5e','#e88a00','#7a4fe0','#e0479b'];
 const MOODS = [['lit','Lit up','#ffc23d'],['happy','Happy','#3fa66b'],['ok','Okay','#9db4c0'],['quiet','Quiet','#7a6a86'],['upset','Upset','#e8434a']];
@@ -161,18 +161,22 @@ function skillCounts(kidId, since) {
   const c = {}; list('quests', kidId).forEach(q => (q.steps || []).forEach(st => { if (st.done && (st.doneAt || 0) >= since) (st.skills || []).forEach(s => { c[s] = (c[s] || 0) + 1; }); })); return c;
 }
 
-/* ======================= Pip ======================= */
-function pipSVG(level, leaves) {
-  const lv = Math.max(1, Math.min(5, leaves || 1)); let lf = '';
-  for (let i = 0; i < lv; i++) { const a = lv === 1 ? 20 : -50 + i * (100 / (lv - 1)); lf += `<ellipse cx="100" cy="34" rx="9" ry="20" fill="#3fa66b" transform="rotate(${a} 100 52)"/>`; }
-  return `<svg class="pip b${level}" viewBox="0 0 200 200" aria-hidden="true"><path d="M100 52v18" stroke="#2e7d4f" stroke-width="6" stroke-linecap="round"/>${lf}
-  <ellipse cx="100" cy="186" rx="56" ry="9" fill="rgba(0,0,0,.15)"/><circle cx="100" cy="122" r="62" fill="#ff5a5f"/><path d="M52 104a62 62 0 0 1 96 0" fill="none" stroke="#ff8f86" stroke-width="10" stroke-linecap="round" opacity=".6"/>
-  <circle cx="80" cy="118" r="10" fill="#2b1638"/><circle cx="120" cy="118" r="10" fill="#2b1638"/><circle cx="83" cy="114" r="3.5" fill="#fff"/><circle cx="123" cy="114" r="3.5" fill="#fff"/>
-  <circle cx="66" cy="140" r="8" fill="#ffb3a7"/><circle cx="134" cy="140" r="8" fill="#ffb3a7"/><path d="M88 144q12 12 24 0" fill="none" stroke="#2b1638" stroke-width="5" stroke-linecap="round"/></svg>`;
-}
+/* ======================= buddies ======================= */
+const BUDDIES = window.TT_BUDDIES || {}, BUDDY_ORDER = window.TT_BUDDY_ORDER || ['bear'];
+function buddyOf(k) { if (k && BUDDIES[k.buddy]) return k.buddy; const i = kidsSorted().findIndex(x => k && x.id === k.id); return BUDDY_ORDER[(i < 0 ? 0 : i) % BUDDY_ORDER.length]; }
+function buddyName(k) { return (BUDDIES[buddyOf(k)] || {}).name || 'Buddy'; }
+function curBuddy() { const k = T ? T.kid : Q ? {...S.kids[Q.kid], id:Q.kid} : null; return k ? buddyOf(k) : 'bear'; }
+function pipSVG(level, leaves, mood) { return window.buddySVG ? window.buddySVG(curBuddy(), mood, 'pip b' + level) : ''; }
+function avatar(k, size) { const id = buddyOf(k), b = BUDDIES[id] || {};
+  return `<div class="av" style="background:${b.tint || '#f6ead9'};border-color:${b.ring || '#e2c9a6'}${size ? `;width:${size}px;height:${size}px` : ''}">${window.buddySVG ? window.buddySVG(id, 'happy', 'avsvg') : ''}</div>`; }
+const PAL = window.TT_PAL || {}, TYPE_LOOK = window.TT_TYPE_LOOK || {}, DOM_LOOK = window.TT_DOM_LOOK || {}, ICONS = window.TT_ICONS || {};
+function lookOf(c) { const l = (c.spark && DOM_LOOK[c.dom]) || TYPE_LOOK[c.type] || ['powder','star']; return {pal:PAL[l[0]] || PAL.powder || {}, icon:ICONS[l[1]] || ''}; }
+function cardVars(c) { const p = lookOf(c).pal; return `--cbg:${p.bg};--cline:${p.line};--cink:${p.ink}`; }
+function chip(c, label) { return `<span class="ctype">${lookOf(c).icon}<span>${label}</span></span>`; }
 
 /* ======================= home ======================= */
 function paintLeader() {
+  { const lg = $('#logo'); if (lg && window.buddySVG && !lg.innerHTML) lg.innerHTML = window.buddySVG('bear'); }
   const [a, b] = parents(); if (![a, b].includes(leader)) leader = a;
   $('#leaderSeg').innerHTML = [a, b].map(p => `<button data-act="leader" data-v="${esc(p)}" aria-pressed="${p === leader}">${esc(p)}</button>`).join('');
 }
@@ -193,7 +197,7 @@ function renderHome() {
       const last = kidSessions(k.id)[0], sp = sparksOf(k.id), q = activeQuest(k.id);
       const top = sp.top[0], rise = sp.rising[0];
       const qd = q ? (q.steps || []).filter(s => s.done).length : 0;
-      return `<article class="kid" style="--kc:${esc(k.color || KCOLS[0])}"><div class="who"><div class="av" style="background:${esc(k.color || KCOLS[0])}">${esc((k.name || '?').slice(0,1).toUpperCase())}</div><div style="flex:1"><h2>${esc(k.name)}</h2><div class="meta">Age ${ageOf(k)} · last talk ${esc(ago(last && last.at))}</div></div><button class="iconbtn kgear" data-act="kidset" data-id="${esc(k.id)}" aria-label="${esc(k.name)}'s settings" title="${esc(k.name)}'s settings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></button></div>
+      return `<article class="kid" style="--kc:${(BUDDIES[buddyOf(k)] || {}).ring || '#e6dccb'}"><div class="who">${avatar(k)}<div style="flex:1"><h2>${esc(k.name)}</h2><div class="meta">Age ${ageOf(k)} · last talk ${esc(ago(last && last.at))}</div></div><button class="iconbtn kgear" data-act="kidset" data-id="${esc(k.id)}" aria-label="${esc(k.name)}'s settings" title="${esc(k.name)}'s settings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></button></div>
         <div class="kstat"><div><small>Top spark</small><b>${esc(top ? top.name : 'Still exploring')}</b>${rise ? `<small>Rising: ${esc(rise.name)}</small>` : ''}</div><div><small>Quest</small><b>${q ? esc(q.title) : 'None yet'}</b>${q ? `<small>${qd} of ${(q.steps || []).length} steps done</small>` : ''}</div></div>
         <button class="btn go" data-act="start" data-id="${esc(k.id)}">Start talk time</button>
         <div class="row"><button class="btn ghost" data-act="board" data-id="${esc(k.id)}">Quest board</button><button class="btn ghost" data-act="profile" data-id="${esc(k.id)}">Dashboard</button></div></article>`;
@@ -210,7 +214,7 @@ function renderProfile(id, tab) {
   const k = {...k0, id}, sess = kidSessions(id), notes = visibleNotes(id);
   const other = notes.find(n => n.by !== leader && n.col === 'notes' && n.at > Date.now() - 7 * DAY);
   let h = `<div class="prof"><button class="back" data-act="home">‹ All kids</button>
-  <div class="ph"><div class="av" style="background:${esc(k.color || KCOLS[0])};width:80px;height:80px;font-size:38px">${esc((k.name || '?').slice(0,1).toUpperCase())}</div>
+  <div class="ph">${avatar(k, 84)}
   <div><h2>${esc(k.name)}</h2><div style="color:var(--mute)">Age ${ageOf(k)} · ${sess.length} talk${sess.length === 1 ? '' : 's'} · last ${esc(ago(sess[0] && sess[0].at))}</div></div>
   <div class="acts"><button class="btn ghost" data-act="board" data-id="${esc(id)}">Quest board</button><button class="btn" data-act="start" data-id="${esc(id)}">Start talk time</button></div></div>`;
   if (other && tab === 'map') h += `<div class="handoff"><strong>From ${esc(other.by)}, ${esc(ago(other.at))}:</strong> ${esc(other.text || (other.topics || []).join(', ') || 'Talked tonight.')}</div>`;
@@ -285,7 +289,7 @@ function tabSetup(k) {
     <p class="empty" style="font-size:14px;margin-top:4px">Silly: more would-you-rathers and games. Deep: more real talk and golden questions.</p></section>
   <section class="panel"><h3>Topics</h3><p style="margin:0 0 10px">Tap to turn a topic off. Turned-off topics won’t come up, except when nothing else fits.</p>
     <div class="chips topics">${CATS.map(c => `<button data-act="topic" data-id="${esc(k.id)}" data-v="${c.id}" aria-pressed="${!off.has(c.id)}">${off.has(c.id) ? '' : '✓ '}${esc(c.name)}</button>`).join('')}</div></section>
-  <section class="panel"><h3>Sparkle</h3><p style="margin:0 0 10px">Pip starts bright to build the habit, then calms down as talk time becomes its own reward. Now: <strong>${['','Calm','Medium','Bright'][lvl]}</strong>${cur === 'auto' ? ' (automatic)' : ' (set by you)'}.</p>
+  <section class="panel"><h3>Sparkle</h3><p style="margin:0 0 10px">Your buddy starts bouncy to build the habit, then calms down as talk time becomes its own reward. Now: <strong>${['','Calm','Medium','Bright'][lvl]}</strong>${cur === 'auto' ? ' (automatic)' : ' (set by you)'}.</p>
     ${seg('sparkle', [['auto','Automatic'],[3,'Bright'],[2,'Medium'],[1,'Calm']], cur)}</section>
   <section class="panel"><h3>${esc(k.name)}</h3><p style="margin:0 0 12px">Age ${ageOf(k)} · ${esc(BANDN[bandOf(k)])} cards${k.mixOlder ? ' plus some older ones' : ''}.</p><div class="acts" style="justify-content:flex-start"><button class="btn ghost" data-act="editkid" data-id="${esc(k.id)}">Edit</button><button class="btn ghost" data-act="delkid" data-id="${esc(k.id)}">Remove</button></div></section></div>`;
 }
@@ -327,14 +331,15 @@ const dlg = $('#dlg');
 function openDlg(html) { dlg.innerHTML = `<form class="dlg" method="dialog">${html}</form>`; try { dlg.showModal(); } catch (e) { dlg.setAttribute('open', ''); } }
 function closeDlg() { stopMic(); try { dlg.close(); } catch (e) { dlg.removeAttribute('open'); } }
 function kidForm(id) {
-  const k = id ? S.kids[id] : {name:'', born:'', color:KCOLS[Object.keys(S.kids).length % KCOLS.length]};
+  const k = id ? {...S.kids[id], id} : {name:'', born:'', buddy:BUDDY_ORDER[Object.keys(S.kids).length % BUDDY_ORDER.length]};
+  const cur = id ? buddyOf(k) : k.buddy;
   openDlg(`<h2>${id ? 'Edit ' + esc(k.name) : 'Add a kid'}</h2>
   <label class="f">Name<input type="text" id="kName" value="${esc(k.name)}" maxlength="30"></label>
   <label class="f">Birth month<input type="month" id="kBorn" value="${esc(k.born)}"></label>
-  <div class="f" style="font-weight:800">Color<div class="sw">${KCOLS.map(c => `<button type="button" data-act="swatch" data-v="${c}" aria-label="Color ${c}" aria-pressed="${c === k.color}" style="background:${c}"></button>`).join('')}</div></div>
+  <div class="f" style="font-weight:800">Pick a buddy<div class="buddies">${BUDDY_ORDER.map(b => `<button type="button" data-act="swatch" data-v="${b}" aria-pressed="${b === cur}" style="--bt:${BUDDIES[b].tint};--br:${BUDDIES[b].ring}">${window.buddySVG(b, 'happy', 'avsvg')}<span>${esc(BUDDIES[b].name)}</span></button>`).join('')}</div></div>
   ${id ? '' : `<div class="f" style="font-weight:800">Already know some things they love? (optional)<div class="chips" id="seedC">${DOMAINS.map(d => `<button type="button" data-act="chip" data-v="${d.id}" aria-pressed="false">${esc(d.name)}</button>`).join('')}</div></div>`}
   <div class="acts"><button type="button" class="btn ghost" data-act="close">Cancel</button><button type="button" class="btn" data-act="savekid" data-id="${esc(id || '')}">Save</button></div>`);
-  dlg.dataset.color = k.color;
+  dlg.dataset.color = cur;
 }
 function settingsForm() {
   const [a, b] = parents();
@@ -360,7 +365,7 @@ function wonderForm(kidId) {
 }
 function foundForm(wid) {
   const w = S.wonders[wid]; if (!w) return;
-  openDlg(`<h2>We found out!</h2><p style="font:700 22px/1.2 'Baloo 2',sans-serif;margin:0">${esc(w.text)}</p>
+  openDlg(`<h2>We found out!</h2><p style="font:700 22px/1.2 Nunito,sans-serif;margin:0">${esc(w.text)}</p>
   <div class="f" style="font-weight:800">How?<div class="chips" id="howC">${HOW.map(h => `<button type="button" data-act="chip" data-one="1" data-v="${esc(h)}" aria-pressed="false">${esc(h)}</button>`).join('')}</div></div>
   <label class="f">What did you find out?<textarea id="foundT" maxlength="600"></textarea></label>${micHTML('foundT')}
   <div class="acts"><button type="button" class="btn ghost" data-act="close">Cancel</button><button type="button" class="btn" data-act="savefound" data-id="${esc(wid)}">Save</button></div>`);
@@ -471,7 +476,7 @@ function chime(level, gold) {
     notes.forEach((f, i) => { const o = actx.createOscillator(), g = actx.createGain(), t0 = actx.currentTime + i * .12; o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.18, t0 + .02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + .6); o.connect(g).connect(actx.destination); o.start(t0); o.stop(t0 + .7); });
   } catch (e) {}
 }
-function confetti(n) { const c = $('#conf'), cols = ['#ffc23d','#ff5a5f','#3fa66b','#3d7bfd','#e0479b'];
+function confetti(n) { const c = $('#conf'), cols = ['#f2c96b','#ee9a8a','#8fbf9e','#93acd8','#b9a5e0'];
   c.innerHTML = Array.from({length:n}, (_, i) => `<i style="background:${cols[i % 5]};--x:${Math.round((Math.random() - .5) * 900)}px;--y:${Math.round((Math.random() - .7) * 600)}px"></i>`).join(''); setTimeout(() => { c.innerHTML = ''; }, 1400); }
 
 /* ======================= talk time session ======================= */
@@ -568,7 +573,7 @@ function startSession(id) {
   const k = {...k0, id}, lvl = levelOf(k), n = kidSessions(id).length;
   T = {kid:k, lvl, deck:buildDeck(k), i:0, log:[], leaves:1 + Math.floor(n / 10), msg:null};
   const auto = autoLevel(k);
-  if (k0.seenLevel && auto < k0.seenLevel && ![1,2,3].includes(k0.sparkle)) T.msg = 'Pip has a secret: you’re so good at talk time, Pip trusts you now. You’ve earned big-kid cards!';
+  if (k0.seenLevel && auto < k0.seenLevel && ![1,2,3].includes(k0.sparkle)) T.msg = buddyName(k) + ' has a secret: you’re so good at talk time, ' + buddyName(k) + ' trusts you now. You’ve earned big-kid cards!';
   if (k0.seenLevel !== auto) save('kids', id, {...k0, seenLevel:auto});
   view = {name:'session'};
   $('#stage').classList.add('on'); document.body.style.overflow = 'hidden';
@@ -578,7 +583,7 @@ function muteBtn() {
   return `<button class="iconbtn mute" data-act="mute" aria-pressed="${muted}" aria-label="${muted ? 'Voice is off. Turn the voice on' : 'Turn the voice off'}" title="${muted ? 'Voice off' : 'Voice on'}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5z" fill="currentColor"/>${muted ? '<path d="m16 9 5 6M21 9l-5 6"/>' : '<path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>'}</svg></button>`;
 }
 function stageTop(right) {
-  return `<div class="sbar"><span class="kn" style="color:${esc(T ? T.kid.color : 'inherit')}">${esc(T ? T.kid.name : '')}</span><div class="dots">${T && T.deck ? T.deck.map((_, i) => `<b class="${i <= T.i ? 'on' : ''}"></b>`).join('') : ''}</div>${right || `${muteBtn()}<button class="btn ghost" data-act="endsess" style="padding:6px 16px">Done</button>`}</div>`;
+  return `<div class="sbar"><span class="kn">${esc(T ? T.kid.name : '')}</span><div class="dots">${T && T.deck ? T.deck.map((_, i) => `<b class="${i <= T.i ? 'on' : ''}"></b>`).join('') : ''}</div>${right || `${muteBtn()}<button class="btn ghost" data-act="endsess" style="padding:6px 16px">Done</button>`}</div>`;
 }
 function showMsg() {
   $('#stage').className = 'on lv' + T.lvl;
@@ -589,15 +594,15 @@ function showBack() {
   const c = T.deck[T.i], gold = c.type === 'gold';
   $('#stage').className = 'on lv' + T.lvl;
   $('#stage').innerHTML = stageTop() + `<div class="scene">
-    <div class="cardwrap ${gold ? 'gold' : ''}" id="cw"><div class="face backf" data-act="flip" role="button" tabindex="0" aria-label="Flip the card">${T.lvl >= 2 || gold ? pipSVG(T.lvl, T.leaves) : ''}<p>${gold ? 'A golden card!' : c.type === 'riddle' ? (c.round === 1 ? 'Riddle round!' : 'Riddle ' + c.round + ' of ' + c.roundOf) : c.spark ? 'A spark card!' : T.i === 0 ? 'Tap to flip!' : 'Next card'}</p></div>
-    <div class="face frontf">${c.type === 'riddle' ? riddleFront(c, 1) : `<span class="ctype" style="background:${TCOL[c.type] || '#6d5a78'}">${esc(TYPES[c.type] || '')}${c.spark && DOM[c.dom] ? ' · ' + esc(DOM[c.dom].name) : ''}</span><div class="prompt">${esc(c.text)}</div>`}</div></div></div>
+    <div class="cardwrap ${gold ? 'gold' : ''} ${c.type === 'riddle' ? 'isriddle' : ''}" id="cw" style="${cardVars(c)}"><div class="face backf" data-act="flip" role="button" tabindex="0" aria-label="Flip the card"><span class="bico">${lookOf(c).icon}</span>${T.lvl >= 2 || gold ? `<div class="bud">${pipSVG(T.lvl, T.leaves)}</div>` : ''}<p>${gold ? 'A golden card!' : c.type === 'riddle' ? (c.round === 1 ? 'Riddle round!' : 'Riddle ' + c.round + ' of ' + c.roundOf) : c.spark ? 'A spark card!' : T.i === 0 ? 'Tap to flip!' : 'Next card'}</p></div>
+    <div class="face frontf">${c.type === 'riddle' ? riddleFront(c, 1) : `${chip(c, esc(TYPES[c.type] || '') + (c.spark && DOM[c.dom] ? ' · ' + esc(DOM[c.dom].name) : ''))}<div class="prompt">${esc(c.text)}</div>`}</div></div></div>
     <div class="react" id="react"></div><div class="sctl" id="sctl"></div>
     <div class="dimhint">Talking time. Tap anywhere when you’re ready.</div>
     <div class="nudge" id="nudge" data-act="nudges" role="button" aria-label="Hide nudges"><h3>Just for you, grown-up <span style="float:right;font-size:15px">Tap to hide</span></h3><ul>${(c.nudges || (c.type === 'riddle' && c.kind === 'turn' ? NUDGES.rturn : NUDGES[c.type]) || []).concat(c.why === 'explore' ? ['This is a new area for them. Notice if it sparks anything.'] : c.why === 'follow' ? ['This follows one of their sparks. Go deeper.'] : []).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`;
   if (gold) chime(T.lvl, false);
 }
 function riddleFront(c, shown) {
-  const lab = `<span class="ctype" style="background:${TCOL.riddle}">Riddle ${c.round || 1} of ${c.roundOf || 1} · ${esc(RKIND[c.kind] || '')}</span>`;
+  const lab = chip({type:'riddle'}, `Riddle ${c.round || 1} of ${c.roundOf || 1} · ${esc(RKIND[c.kind] || '')}`);
   if (c.kind === 'turn') return lab + `<div class="prompt">${esc(c.clues[0])}</div>`;
   const multi = c.clues.length > 1, prev = c.clues.slice(0, shown - 1);
   return lab + (prev.length ? `<ol class="rprev">${prev.map(x => `<li>${esc(x)}</li>`).join('')}</ol>` : '') +
@@ -605,7 +610,7 @@ function riddleFront(c, shown) {
     `<div class="rbtns">${multi && shown < c.clues.length ? `<button class="rbtn" data-act="clue">Next clue (${shown + 1} of ${c.clues.length})</button>` : ''}<button class="rbtn reveal" data-act="reveal">Reveal</button></div>`;
 }
 function riddleAnswer(c) {
-  return `<span class="ctype" style="background:${TCOL.riddle}">Riddle ${c.round || 1} of ${c.roundOf || 1} · The answer</span><div class="ranswer">${esc(c.answer)}!</div>` +
+  return `${chip({type:'riddle'}, `Riddle ${c.round || 1} of ${c.roundOf || 1} · The answer`)}<div class="ranswer">${esc(c.answer)}!</div>` +
     (c.fact ? `<p class="rfact"><strong>Fun fact:</strong> ${esc(c.fact)}</p>` : '') + (c.talk ? `<div class="prompt rtalk">${esc(c.talk)}</div>` : '');
 }
 function flip() {
@@ -630,7 +635,7 @@ function tellMore() {
   const q = T.fu.shift(), n = l.more, total = n + T.fu.length;
   const p = $('#cw .frontf .prompt'), tag = $('#cw .frontf .ctype');
   if (p) { p.classList.remove('fu'); void p.offsetWidth; p.textContent = q; p.classList.add('fu'); }
-  if (tag) { tag.textContent = 'Tell me more · ' + n + ' of ' + total; tag.style.background = '#ff6b6b'; }
+  if (tag) { const sp = tag.querySelector('span'); if (sp) sp.textContent = 'Tell me more · ' + n + ' of ' + total; }
   if (!T.fu.length) { const b = $('[data-act=more]'); if (b) b.remove(); }
   if (T.lvl >= 2) chime(2, false);
   lightsDown(true);
@@ -649,7 +654,7 @@ function endSession(finished) {
   save('sessions', sid, {kid:k.id, by:leader, at:Date.now(), cards});
   const lit = cards.filter(c => c.react === 'lit' && c.dom).map(c => DOM[c.dom] && DOM[c.dom].name).filter(Boolean);
   $('#stage').className = 'on lv' + T.lvl;
-  $('#stage').innerHTML = `<div class="scene"><div class="done">${pipSVG(T.lvl, T.leaves)}<h2>${finished ? 'Talk time done!' : 'Nice talking!'}</h2><p style="margin:0;font-size:20px">See you tomorrow, ${esc(k.name)}.</p>${lit.length ? `<p style="margin:0;font-weight:800;color:var(--mute)">Sparks tonight: ${esc([...new Set(lit)].join(', '))}</p>` : ''}
+  $('#stage').innerHTML = `<div class="scene"><div class="done">${pipSVG(Math.max(2, T.lvl), T.leaves)}<h2>${finished ? 'Talk time done!' : 'Nice talking!'}</h2><p style="margin:0;font-size:20px">See you tomorrow, ${esc(k.name)}.</p>${lit.length ? `<p style="margin:0;font-weight:800;color:var(--mute)">Sparks tonight: ${esc([...new Set(lit)].join(', '))}</p>` : ''}
     <div class="acts" style="justify-content:center;margin-top:10px"><button class="btn more" data-act="extend" style="font-size:20px;padding:12px 24px">3 more cards!</button></div>
     <div class="acts" style="justify-content:center;margin-top:4px"><button class="btn" data-act="note" data-id="${esc(k.id)}">Grown-up: add a quick note</button><button class="btn ghost" data-act="closestage">Later</button></div></div></div>`;
   if (finished && T.lvl >= 2) { confetti(36); chime(T.lvl, false); }
@@ -662,7 +667,7 @@ function openBoard(id) {
   if (!S.kids[id]) return; Q = {kid:id, mode:null}; view = {name:'board'};
   $('#stage').className = 'on'; document.body.style.overflow = 'hidden'; renderBoard();
 }
-function boardBar() { const k = S.kids[Q.kid]; return `<div class="sbar"><span class="kn" style="color:${esc(k.color)}">${esc(k.name)}’s Quest board</span><span style="margin-inline:auto"></span><button class="btn ghost" data-act="closestage" style="padding:6px 16px">Close</button></div>`; }
+function boardBar() { const k = S.kids[Q.kid]; return `<div class="sbar"><span class="kn">${esc(k.name)}’s Quest board</span><span style="margin-inline:auto"></span><button class="btn ghost" data-act="closestage" style="padding:6px 16px">Close</button></div>`; }
 function renderBoard() {
   if (!Q) return; const k = {...S.kids[Q.kid], id:Q.kid}, q = activeQuest(Q.kid);
   if (Q.mode === 'choose' || !q) { renderChoices(k); return; }
@@ -726,7 +731,7 @@ Return JSON only: {"answer": "2-4 short sentences at the child's level", "try_it
     const doms = DOM[r.area] ? [r.area] : classify(w.text).slice(0, 1);
     await save('wonders', wid, {...stripId({...w}), answer:{text:String(r.answer), tryit:String(r.try_it || ''), next:String(r.next_wonder || '')}, doms});
     Q.answer = {wid, ...r};
-    $('#stage').innerHTML = `<div class="sbar"><span class="kn" style="color:${esc(k.color)}">${esc(k.name)} found out!</span><span style="margin-inline:auto"></span><button class="btn ghost" data-act="closestage" style="padding:6px 16px">Close</button></div>
+    $('#stage').innerHTML = `<div class="sbar"><span class="kn">${esc(k.name)} found out!</span><span style="margin-inline:auto"></span><button class="btn ghost" data-act="closestage" style="padding:6px 16px">Close</button></div>
     <div class="answer"><div class="q">${esc(w.text)}</div><div class="a">${esc(r.answer)}</div>${r.try_it ? `<div class="tryit"><strong>Try it:</strong> ${esc(r.try_it)}</div>` : ''}${r.next_wonder ? `<div class="nextw"><strong>Next wonder:</strong> ${esc(r.next_wonder)}</div>` : ''}
     <div class="acts" style="justify-content:center"><button class="btn ghost" data-act="readans">Read it to me</button>${r.next_wonder ? `<button class="btn ghost" data-act="savenext">Save the next wonder</button>` : ''}<button class="btn ghost" data-act="ans2quest">Make it a quest</button><button class="btn" data-act="ansdone">We found out!</button></div>
     <p class="aiwarn">Answer written by Claude. Grown-ups: check anything surprising together.</p></div>`;
@@ -807,11 +812,12 @@ document.addEventListener('click', e => {
       closeDlg(); if (p.join() !== parents().join()) save('settings', 'settings', {parents:p}); paintLeader(); rerender(); break; }
     case 'addkid': kidForm(null); break;
     case 'editkid': kidForm(id); break;
-    case 'swatch': dlg.dataset.color = b.dataset.v; dlg.querySelectorAll('.sw button').forEach(x => x.setAttribute('aria-pressed', x === b)); break;
+    case 'swatch': dlg.dataset.color = b.dataset.v; dlg.querySelectorAll('.buddies button').forEach(x => x.setAttribute('aria-pressed', x === b)); break;
     case 'savekid': { const name = $('#kName').value.trim(), born = $('#kBorn').value;
       if (!name || !/^\d{4}-\d{2}$/.test(born)) { toast('Add a name and birth month.'); break; }
       const seeds = [...dlg.querySelectorAll('#seedC [aria-pressed=true]')].map(x => x.dataset.v);
-      const kid = id ? {...S.kids[id], name, born, color:dlg.dataset.color} : {name, born, color:dlg.dataset.color, created:Date.now(), explore:0.5};
+      const bud = dlg.dataset.color, ring = (BUDDIES[bud] || {}).ring;
+      const kid = id ? {...S.kids[id], name, born, buddy:bud, color:ring} : {name, born, buddy:bud, color:ring, created:Date.now(), explore:0.5};
       const kidId = id || newId(); closeDlg(); save('kids', kidId, kid);
       if (seeds.length) save('notes', newId(), {kind:'note', kid:kidId, by:leader, at:Date.now(), mood:null, topics:[], seeds, text:'Starting interests: ' + seeds.map(s => DOM[s].name).join(', ')});
       break; }

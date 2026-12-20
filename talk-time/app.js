@@ -19,6 +19,28 @@ function classify(text) {
 const CARDS = (window.TT_CARDS || []).map(([id, bands, type, text, nudges]) => ({id, bands, type, text, nudges, dom: classify(text)[0] || null}))
   .concat((window.TT_SPARKS || []).map(([id, bands, type, text, dom]) => ({id, bands, type, text, dom, spark:true})));
 const TYPES = Object.assign({spark:'Spark', qcheck:'Quest check-in'}, window.TT_TYPES || {});
+const CATS = window.TT_CATS || [], DEPTH = window.TT_DEPTH || {}, FOLLOW = window.TT_FOLLOW || {}, FOLLOW_DOM = window.TT_FOLLOW_DOM || {};
+function tagsOf(c) {
+  const t = new Set(), x = ' ' + String(c.text || '').toLowerCase() + ' ';
+  if (['warm','game'].includes(c.type)) t.add('silly');
+  if (['imag','story','wond'].includes(c.type)) t.add('imagination');
+  if (['spark','teach','find'].includes(c.type)) t.add('discovery');
+  if (c.type === 'gold') t.add('values');
+  if (c.type === 'askp' || /family|grown-up|\bmom\b|\bdad\b|brother|sister|baby|our house/.test(x)) t.add('family');
+  if (/friend|play with|teammate/.test(x)) t.add('friends');
+  if (/school|teacher|class\b|classroom/.test(x)) t.add('school');
+  if (/fair|brave|kind|proud|thankful|mistake|\brule|help|loved|worried|worry/.test(x)) t.add('values');
+  if (c.type === 'refl' || /feel|happy|sad|angry|scared|laugh/.test(x)) t.add('feelings');
+  return [...t];
+}
+CARDS.forEach(c => { c.tags = tagsOf(c); c.depth = DEPTH[c.type] ?? 1; });
+function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+function followUps(c) {
+  const pool = (c.spark && FOLLOW_DOM[c.dom] ? FOLLOW_DOM[c.dom].concat((FOLLOW.spark || FOLLOW.wond || []).slice(0, 2)) : FOLLOW[c.type] || FOLLOW.imag || []).slice();
+  let h = hashStr(c.id || c.text); const out = [];
+  while (pool.length && out.length < 3) { out.push(pool.splice(h % pool.length, 1)[0]); h = Math.imul(h ^ (h >>> 13), 2654435761) >>> 0; }
+  return out;
+}
 const NUDGES = Object.assign({spark:['Get curious with them. Don’t lecture.', 'Ask: how could we find out?', 'Watch their face. Did it light up?'], qcheck:['Celebrate the effort, not the result.', 'Ask: what surprised you?']}, window.TT_NUDGES || {});
 const QUESTS = window.TT_QUESTS || [], SKILLS = window.TT_SKILLS || {}, STAGES = window.TT_STAGES || {};
 const STAGECOL = {explore:'#3d7bfd', try:'#e88a00', make:'#e0479b', teach:'#2f9a5e'};
@@ -73,7 +95,9 @@ function subscribe() {
 
 /* ======================= helpers ======================= */
 function ageOf(k) { if (!k || !k.born) return 6; const [y, m] = k.born.split('-').map(Number); const n = new Date(); let a = n.getFullYear() - y; if (n.getMonth() + 1 < m) a--; return Math.max(0, a); }
-function bandOf(k) { const a = ageOf(k); return a < 6 ? 's' : a < 9 ? 'm' : 'l'; }
+function autoBand(k) { const a = ageOf(k); return a < 6 ? 's' : a < 9 ? 'm' : 'l'; }
+function bandOf(k) { return ['s','m','l'].includes(k && k.band) ? k.band : autoBand(k); }
+function bandsFor(k) { const b = bandOf(k); return k && k.mixOlder && b !== 'l' ? [b, b === 's' ? 'm' : 'l'] : [b]; }
 function list(col, kidId) { return Object.entries(S[col]).map(([id, v]) => ({...v, id})).filter(v => !kidId || v.kid === kidId); }
 function kidSessions(id) { return list('sessions', id).sort((a, b) => b.at - a.at); }
 function autoLevel(k) { const base = {s:3, m:2, l:1}[bandOf(k)]; return Math.max(1, base - Math.floor(kidSessions(k.id).length / 20)); }
@@ -107,6 +131,7 @@ function scores(kidId) {
     if (c.react === 'lit') { add(c.dom, 3 * sp, s.at, 'Lit up at: ' + (c.text || '')); out[c.dom] && out[c.dom].lit++; }
     else if (c.react === 'into') add(c.dom, 1.5 * sp, s.at);
     else if (c.react === 'meh') add(c.dom, -1 * sp, s.at);
+    if (c.more) add(c.dom, 0.75 * c.more * sp, s.at, c.more >= 2 ? 'Asked for more about: ' + (c.text || '') : null);
     if (c.secs > 180) add(c.dom, 1, s.at, 'Talked for ' + Math.round(c.secs / 60) + ' min about: ' + (c.text || ''));
   }));
   list('wonders', kidId).forEach(w => (w.doms || classify(w.text)).slice(0, 2).forEach(d => add(d, 2, w.at, 'Wondered: ' + w.text)));
@@ -165,17 +190,17 @@ function renderHome() {
       return `<article class="kid" style="--kc:${esc(k.color || KCOLS[0])}"><div class="who"><div class="av" style="background:${esc(k.color || KCOLS[0])}">${esc((k.name || '?').slice(0,1).toUpperCase())}</div><div><h2>${esc(k.name)}</h2><div class="meta">Age ${ageOf(k)} · last talk ${esc(ago(last && last.at))}</div></div></div>
         <div class="kstat"><div><small>Top spark</small><b>${esc(top ? top.name : 'Still exploring')}</b>${rise ? `<small>Rising: ${esc(rise.name)}</small>` : ''}</div><div><small>Quest</small><b>${q ? esc(q.title) : 'None yet'}</b>${q ? `<small>${qd} of ${(q.steps || []).length} steps done</small>` : ''}</div></div>
         <button class="btn go" data-act="start" data-id="${esc(k.id)}">Start talk time</button>
-        <div class="row"><button class="btn ghost" data-act="board" data-id="${esc(k.id)}">Quest board</button><button class="btn ghost" data-act="profile" data-id="${esc(k.id)}">Passion profile</button></div></article>`;
+        <div class="row"><button class="btn ghost" data-act="board" data-id="${esc(k.id)}">Quest board</button><button class="btn ghost" data-act="profile" data-id="${esc(k.id)}">Dashboard</button></div></article>`;
     }).join('') + `<button class="add" data-act="addkid">+ Add a kid</button></div>`;
   }
   $('#app').innerHTML = h;
 }
 
 /* ======================= profile ======================= */
-const TABS = [['map','Passion map'],['quests','Quests'],['wonders','Wonders'],['notes','Notes'],['memories','Memory book'],['setup','Settings']];
+const TABS = [['dash','Dashboard'],['map','Passion map'],['quests','Quests'],['wonders','Wonders'],['notes','Notes'],['memories','Memory book'],['setup','Settings']];
 function renderProfile(id, tab) {
   const k0 = S.kids[id]; if (!k0) { renderHome(); return; }
-  tab = tab || 'map'; view = {name:'profile', kid:id, tab, status:view.status};
+  tab = tab || 'dash'; view = {name:'profile', kid:id, tab, status:view.status};
   const k = {...k0, id}, sess = kidSessions(id), notes = visibleNotes(id);
   const other = notes.find(n => n.by !== leader && n.col === 'notes' && n.at > Date.now() - 7 * DAY);
   let h = `<div class="prof"><button class="back" data-act="home">‹ All kids</button>
@@ -184,7 +209,7 @@ function renderProfile(id, tab) {
   <div class="acts"><button class="btn ghost" data-act="board" data-id="${esc(id)}">Quest board</button><button class="btn" data-act="start" data-id="${esc(id)}">Start talk time</button></div></div>`;
   if (other && tab === 'map') h += `<div class="handoff"><strong>From ${esc(other.by)}, ${esc(ago(other.at))}:</strong> ${esc(other.text || (other.topics || []).join(', ') || 'Talked tonight.')}</div>`;
   h += `<nav class="tabs" aria-label="Sections">${TABS.map(([t, l]) => `<button data-act="tab" data-v="${t}" data-id="${esc(id)}" aria-pressed="${t === tab}">${l}</button>`).join('')}</nav>`;
-  h += ({map:tabMap, quests:tabQuests, wonders:tabWonders, notes:tabNotes, memories:tabMemories, setup:tabSetup}[tab] || tabMap)(k);
+  h += ({dash:tabDash, map:tabMap, quests:tabQuests, wonders:tabWonders, notes:tabNotes, memories:tabMemories, setup:tabSetup}[tab] || tabMap)(k);
   $('#app').innerHTML = h + '</div>';
 }
 function tabMap(k) {
@@ -242,10 +267,53 @@ function tabMemories(k) {
   return `<section class="panel"><h3>Memory book</h3>${mems.length ? mems.map(m => `<div class="mem"><small>${esc(m.prompt || '')}</small><q>${esc(m.answer || '')}</q><small>${esc(dateStr(m.at))} · age ${esc(m.age ?? '')}</small></div>`).join('') : '<p class="empty">Tap “Save to memory book” during talk time to keep a great answer.</p>'}</section>`;
 }
 function tabSetup(k) {
-  const lvl = levelOf(k), cur = [1,2,3].includes(k.sparkle) ? k.sparkle : 'auto';
-  return `<div class="grid2"><section class="panel"><h3>Sparkle</h3><p style="margin:0 0 10px">Pip starts bright to build the habit, then calms down as talk time becomes its own reward. Now: <strong>${['','Calm','Medium','Bright'][lvl]}</strong>${cur === 'auto' ? ' (automatic)' : ' (set by you)'}.</p>
-    <div class="dial">${[['auto','Automatic'],[3,'Bright'],[2,'Medium'],[1,'Calm']].map(([v, l]) => `<button class="btn ghost" data-act="sparkle" data-id="${esc(k.id)}" data-v="${v}" aria-pressed="${cur === v}" style="${cur === v ? 'background:var(--plum);color:#fff;border-color:var(--plum)' : ''}">${l}</button>`).join('')}</div></section>
-  <section class="panel"><h3>${esc(k.name)}</h3><p style="margin:0 0 12px">Age ${ageOf(k)} · ${esc(BANDN[bandOf(k)])} cards.</p><div class="acts" style="justify-content:flex-start"><button class="btn ghost" data-act="editkid" data-id="${esc(k.id)}">Edit</button><button class="btn ghost" data-act="delkid" data-id="${esc(k.id)}">Remove</button></div></section></div>`;
+  const lvl = levelOf(k), cur = [1,2,3].includes(k.sparkle) ? k.sparkle : 'auto', band = ['s','m','l'].includes(k.band) ? k.band : 'auto';
+  const off = new Set(k.topicsOff || []), depth = typeof k.depth === 'number' ? k.depth : 0.5;
+  const seg = (act, items, curV) => `<div class="dial">${items.map(([v, l]) => `<button class="btn ghost sm" data-act="${act}" data-id="${esc(k.id)}" data-v="${v}" aria-pressed="${curV === v}">${l}</button>`).join('')}</div>`;
+  return `<div class="grid2">
+  <section class="panel"><h3>Card level</h3><p style="margin:0 0 10px">${esc(k.name)} is ${ageOf(k)}, so cards are picked for <strong>${esc(BANDN[autoBand(k)])}</strong> unless you choose a level.</p>
+    ${seg('setband', [['auto','Automatic'],['s','Ages 3–5'],['m','Ages 6–8'],['l','Ages 9–11']], band)}
+    ${bandOf(k) !== 'l' ? `<label class="chk" style="margin-top:14px"><input type="checkbox" data-act="mixolder" data-id="${esc(k.id)}" ${k.mixOlder ? 'checked' : ''}> Also mix in some older-kid cards</label>` : ''}</section>
+  <section class="panel"><h3>Silly or deep?</h3><p style="margin:0 0 6px">How light or thoughtful the questions are.</p>
+    <div class="slider"><span>Silly</span><input type="range" min="0" max="100" step="10" value="${Math.round(depth * 100)}" data-act="depth" data-id="${esc(k.id)}" aria-label="Silly to deep"><span>Deep</span></div>
+    <p class="empty" style="font-size:14px;margin-top:4px">Silly: more would-you-rathers and games. Deep: more real talk and golden questions.</p></section>
+  <section class="panel"><h3>Topics</h3><p style="margin:0 0 10px">Tap to turn a topic off. Turned-off topics won’t come up, except when nothing else fits.</p>
+    <div class="chips topics">${CATS.map(c => `<button data-act="topic" data-id="${esc(k.id)}" data-v="${c.id}" aria-pressed="${!off.has(c.id)}">${off.has(c.id) ? '' : '✓ '}${esc(c.name)}</button>`).join('')}</div></section>
+  <section class="panel"><h3>Sparkle</h3><p style="margin:0 0 10px">Pip starts bright to build the habit, then calms down as talk time becomes its own reward. Now: <strong>${['','Calm','Medium','Bright'][lvl]}</strong>${cur === 'auto' ? ' (automatic)' : ' (set by you)'}.</p>
+    ${seg('sparkle', [['auto','Automatic'],[3,'Bright'],[2,'Medium'],[1,'Calm']], cur)}</section>
+  <section class="panel"><h3>${esc(k.name)}</h3><p style="margin:0 0 12px">Age ${ageOf(k)} · ${esc(BANDN[bandOf(k)])} cards${k.mixOlder ? ' plus some older ones' : ''}.</p><div class="acts" style="justify-content:flex-start"><button class="btn ghost" data-act="editkid" data-id="${esc(k.id)}">Edit</button><button class="btn ghost" data-act="delkid" data-id="${esc(k.id)}">Remove</button></div></section></div>`;
+}
+function sessMinutes(s) { return (s.cards || []).reduce((t, c) => t + (typeof c === 'object' && c.secs ? Math.min(c.secs, 1800) : 0), 0) / 60; }
+function cardTags(c) { if (typeof c !== 'object') { const x = CARDS.find(y => y.id === c); return x ? x.tags : []; } if (c.tags) return c.tags; const x = CARDS.find(y => y.id === c.id); return x ? x.tags : []; }
+function tabDash(k) {
+  const all = kidSessions(k.id), since = Date.now() - 30 * DAY, month = all.filter(s => s.at >= since);
+  const mins = month.reduce((t, s) => t + sessMinutes(s), 0), more = month.reduce((t, s) => t + (s.cards || []).reduce((u, c) => u + (c.more || 0), 0), 0);
+  const tile = (v, l) => `<div class="tile2"><b>${v}</b><small>${l}</small></div>`;
+  let h = `<div class="tiles2">${tile(month.length, 'talks in the last 30 days')}${tile(Math.round(mins), 'minutes talked')}${tile(month.length ? Math.round(mins / month.length) : 0, 'minutes per talk')}${tile(more, '“Tell me more” follow-ups')}</div>`;
+  // calendar: last 5 weeks
+  const days = {}; all.forEach(s => { const d = startOfDay(s.at); days[d] = (days[d] || 0) + sessMinutes(s) + 0.01; });
+  const today = startOfDay(Date.now()), start = new Date(today); start.setDate(start.getDate() - start.getDay() - 28);
+  let cal = '';
+  for (let i = 0; i < 35; i++) { const d = new Date(start); d.setDate(start.getDate() + i); const t = d.getTime(), m = days[t], fut = t > today;
+    cal += `<span class="cd ${m ? 'on' : ''} ${t === today ? 'today' : ''} ${fut ? 'fut' : ''}" title="${esc(d.toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'}) + (m ? ' · talked ' + Math.max(1, Math.round(m)) + ' min' : ''))}">${d.getDate()}</span>`; }
+  h += `<div class="grid2" style="margin-top:20px"><section class="panel"><h3>Talk nights</h3><div class="cal">${['S','M','T','W','T','F','S'].map(x => `<span class="cw">${x}</span>`).join('')}${cal}</div><p class="empty" style="font-size:14px;margin-top:8px">Filled days are nights you talked. No streaks to keep, just a picture of your rhythm.</p></section>`;
+  // topic mix
+  const mix = {}; month.forEach(s => (s.cards || []).forEach(c => cardTags(c).forEach(t => { mix[t] = (mix[t] || 0) + 1; })));
+  const mx = Math.max(1, ...Object.values(mix));
+  h += `<section class="panel"><h3>What you talked about</h3>${Object.keys(mix).length ? `<div class="map">${CATS.filter(c => mix[c.id]).sort((x, y) => mix[y.id] - mix[x.id]).map(c => `<div class="row"><span>${esc(c.name)}</span><div class="trk"><i style="width:${Math.round(mix[c.id] / mx * 100)}%"></i></div><span class="num">${mix[c.id]} card${mix[c.id] === 1 ? '' : 's'}</span></div>`).join('')}</div><p class="empty" style="font-size:14px;margin-top:6px">Last 30 days. Change the mix in Settings.</p>` : '<p class="empty">Your topic mix shows up after a few talks.</p>'}</section>`;
+  // liked / not for us
+  const votes = Object.entries(k.votes || {}), find = id => CARDS.find(c => c.id === id);
+  const ups = votes.filter(([, v]) => v === 'up').map(([id]) => find(id)).filter(Boolean), downs = votes.filter(([, v]) => v === 'down').map(([id]) => [id, find(id)]).filter(x => x[1]);
+  h += `<section class="panel"><h3>Questions you liked (${ups.length})</h3>${ups.length ? `<ul class="qlist">${ups.slice(-10).reverse().map(c => `<li>${esc(c.text)}</li>`).join('')}</ul><p class="empty" style="font-size:14px">These can come back after a few weeks, and similar ones show up more.</p>` : '<p class="empty">Tap the thumbs up on a question during talk time to see more like it.</p>'}
+    ${downs.length ? `<h3 style="margin-top:18px;font-size:20px">Not for us (${downs.length})</h3><ul class="qlist">${downs.slice(-10).reverse().map(([id, c]) => `<li>${esc(c.text)} <button class="btn ghost sm" data-act="unvote" data-id="${esc(id)}" data-k="${esc(k.id)}">Bring back</button></li>`).join('')}</ul>` : ''}</section>`;
+  // mood + quest
+  const notes = visibleNotes(k.id), moodMap = Object.fromEntries(MOODS.map(m => [m[0], m])), q = activeQuest(k.id);
+  h += `<section class="panel"><h3>Mood after talks</h3>${notes.some(n => moodMap[n.mood]) ? `<div class="moods">${notes.slice(0, 20).reverse().map(n => { const m = moodMap[n.mood]; return m ? `<b title="${esc(m[1] + ', ' + dateStr(n.at))}" style="background:${m[2]}"></b>` : ''; }).join('')}</div><p class="empty" style="font-size:14px;margin-top:6px">Oldest to newest. ${MOODS.map(m => `<span style="color:${m[2]}">●</span> ${m[1]}`).join(' ')}</p>` : '<p class="empty">Pick a mood in the note after each talk.</p>'}
+    <h3 style="margin-top:18px">Quest</h3>${q ? `<p style="margin:0"><strong>${esc(q.title)}</strong>: ${(q.steps || []).filter(s => s.done).length} of ${(q.steps || []).length} steps done</p>` : '<p class="empty">No quest yet. Open the Quest board to pick one.</p>'}</section>`;
+  // recent talks
+  h += `<section class="panel"><h3>Recent talks</h3>${all.length ? all.slice(0, 8).map(s => { const n = (s.cards || []).length, mo = (s.cards || []).reduce((u, c) => u + (c.more || 0), 0), lit = (s.cards || []).filter(c => c.react === 'lit').length;
+      return `<div class="note"><div class="nm">${esc(dateStr(s.at))} · ${esc(s.by || '')}</div><div>${n} card${n === 1 ? '' : 's'} · ${Math.max(1, Math.round(sessMinutes(s)))} min${mo ? ` · ${mo} follow-up${mo === 1 ? '' : 's'}` : ''}${lit ? ` · ${lit} lit up` : ''}</div></div>`; }).join('') : '<p class="empty">No talks yet. Tap Start talk time.</p>'}</section></div>`;
+  return h;
 }
 
 /* ======================= dialogs ======================= */
@@ -384,11 +452,30 @@ function confetti(n) { const c = $('#conf'), cols = ['#ffc23d','#ff5a5f','#3fa66
 
 /* ======================= talk time session ======================= */
 let T = null;
-function usedCards(kidId) { const u = new Set(); kidSessions(kidId).forEach(s => (s.cards || []).forEach(c => u.add(typeof c === 'object' ? c.id : c))); return u; }
-function pick(band, filter, used, taken) {
-  const pool = CARDS.filter(c => c.bands.includes(band) && !taken.has(c.id) && filter(c));
-  const fresh = pool.filter(c => !used.has(c.id)), from = fresh.length ? fresh : pool;
-  return from.length ? from[Math.floor(Math.random() * from.length)] : null;
+function usedCards(kidId) { const u = new Set(), recentUp = Date.now() - 21 * DAY, votes = (S.kids[kidId] || {}).votes || {};
+  kidSessions(kidId).forEach(s => (s.cards || []).forEach(c => { const id = typeof c === 'object' ? c.id : c; if (votes[id] === 'up' && s.at < recentUp) return; u.add(id); })); return u; }
+function tagPrefs(k) {
+  const p = {}, v = (k && k.votes) || {};
+  for (const [id, val] of Object.entries(v)) { const c = CARDS.find(x => x.id === id); if (c) c.tags.forEach(t => { p[t] = (p[t] || 0) + (val === 'up' ? 1 : -1); }); }
+  return p;
+}
+function pick(bands, filter, used, taken, k) {
+  const votes = (k && k.votes) || {}, off = new Set((k && k.topicsOff) || []), dial = k && typeof k.depth === 'number' ? k.depth : 0.5, prefs = tagPrefs(k);
+  const inBand = c => (Array.isArray(bands) ? bands : [bands]).some(b => c.bands.includes(b));
+  let pool = CARDS.filter(c => inBand(c) && !taken.has(c.id) && filter(c) && votes[c.id] !== 'down');
+  const allowed = pool.filter(c => !c.tags.length || c.tags.some(t => !off.has(t)));
+  if (allowed.length) pool = allowed;
+  const fresh = pool.filter(c => !used.has(c.id) || votes[c.id] === 'up'), from = fresh.length ? fresh : pool;
+  if (!from.length) return null;
+  const target = dial * 2, w = from.map(c => {
+    let x = Math.exp(-Math.pow(c.depth - target, 2) / 1.2) + 0.15;
+    const pref = c.tags.reduce((s, t) => s + (prefs[t] || 0), 0); x *= Math.max(0.3, Math.min(3, 1 + 0.2 * pref));
+    if (votes[c.id] === 'up') x *= 1.5;
+    return x;
+  });
+  let r = Math.random() * w.reduce((s, x) => s + x, 0);
+  for (let i = 0; i < from.length; i++) { r -= w[i]; if (r <= 0) return from[i]; }
+  return from[from.length - 1];
 }
 function chooseSparkDomain(k) {
   const sp = sparksOf(k.id), explore = typeof k.explore === 'number' ? k.explore : 0.5;
@@ -403,19 +490,19 @@ function chooseSparkDomain(k) {
   return {dom:cands[Math.floor(Math.random() * cands.length)].id, why:'explore'};
 }
 function buildDeck(k) {
-  const band = bandOf(k), used = usedCards(k.id), taken = new Set(), deck = [];
-  const add = (f, extra) => { const c = pick(band, f, used, taken); if (c) { taken.add(c.id); deck.push(Object.assign({}, c, extra || {})); } };
+  const band = bandOf(k), bands = bandsFor(k), used = usedCards(k.id), taken = new Set(), deck = [], dial = typeof k.depth === 'number' ? k.depth : 0.5;
+  const add = (f, extra) => { const c = pick(bands, f, used, taken, k); if (c) { taken.add(c.id); deck.push(Object.assign({}, c, extra || {})); } };
   const ofType = ts => c => ts.includes(c.type);
   const sd = chooseSparkDomain(k);
   const spark = () => { add(c => c.spark && c.dom === sd.dom, {why:sd.why}); if (!deck.find(c => c.spark)) add(c => c.spark); };
-  add(ofType(['warm']));
+  add(ofType(((k.topicsOff || []).includes('silly')) ? ['imag','find','teach','wond'] : ['warm']));
   if (band === 's') { spark(); add(ofType(['find','imag','story','game','teach','wond'])); }
-  else if (band === 'm') { spark(); add(ofType(Math.random() < 0.55 ? ['refl'] : ['imag','story','game','teach','wond','find'])); }
-  else { add(ofType(['refl'])); spark(); }
+  else if (band === 'm') { spark(); add(ofType(Math.random() < 0.25 + 0.6 * dial ? ['refl'] : ['imag','story','game','teach','wond','find'])); }
+  else { add(ofType(Math.random() < 0.35 + 0.65 * dial ? ['refl'] : ['imag','game','story'])); spark(); }
   const q = activeQuest(k.id), open = openWonders(k.id).filter(w => w.at < Date.now() - 3 * DAY);
-  if (q) deck.push({id:'qc-' + q.id, type:'qcheck', dom:q.domain, text:`Quest check-in! How is your ${q.title} quest going? What have you found out so far?`});
-  else if (open.length && Math.random() < 0.4) { const w = open[Math.floor(Math.random() * open.length)]; deck.push({id:'wc-' + w.id, type:'wcheck', dom:(w.doms || [])[0] || null, text:'Remember when you wondered: “' + w.text + '”? Want to find out together this week?'}); }
-  else { const r = Math.random(), g = {s:0.1, m:0.2, l:0.25}[band]; if (r < g) add(ofType(['gold'])); else if (r < g + 0.4) add(ofType(['askp','teach'])); }
+  if (q) deck.push({id:'qc-' + q.id, type:'qcheck', tags:['discovery'], depth:1, dom:q.domain, text:`Quest check-in! How is your ${q.title} quest going? What have you found out so far?`});
+  else if (open.length && Math.random() < 0.4) { const w = open[Math.floor(Math.random() * open.length)]; deck.push({id:'wc-' + w.id, type:'wcheck', tags:['imagination'], depth:1, dom:(w.doms || [])[0] || null, text:'Remember when you wondered: “' + w.text + '”? Want to find out together this week?'}); }
+  else { const r = Math.random(), g = {s:0.1, m:0.2, l:0.25}[band] * (0.5 + dial); if (r < g) add(ofType(['gold'])); else if (r < g + 0.4) add(ofType(['askp','teach'])); }
   add(ofType(['close']));
   return deck;
 }
@@ -452,13 +539,29 @@ function showBack() {
 function flip() {
   const cw = $('#cw'); if (!cw || cw.classList.contains('flipped')) return;
   const c = T.deck[T.i]; cw.classList.add('flipped');
-  T.log[T.i] = {id:c.id, dom:c.dom || null, spark:!!c.spark, text:c.text.slice(0, 140), t0:Date.now(), react:null};
+  T.log[T.i] = {id:c.id, dom:c.dom || null, spark:!!c.spark, text:c.text.slice(0, 140), tags:c.tags || [], t0:Date.now(), react:null, more:0};
+  T.fu = followUps(c);
   chime(T.lvl, c.type === 'gold'); if (T.lvl === 3 || c.type === 'gold') confetti(T.lvl === 3 ? 40 : 24);
   const last = T.i === T.deck.length - 1;
-  $('#react').innerHTML = `<span>Grown-up: how did it land?</span>${[['lit','Lit up'],['into','Into it'],['meh','Meh']].map(([v, l]) => `<button data-act="react" data-v="${v}" aria-pressed="false">${l}</button>`).join('')}`;
-  $('#sctl').innerHTML = `<button class="btn ghost" data-act="nudges">Nudges</button><button class="btn ghost" data-act="again">Read again</button><button class="btn ghost" data-act="memory">Memory</button><button class="btn ghost" data-act="wonder">Wonder</button><button class="btn" data-act="next">${last ? 'Finish' : 'Next card'}</button>`;
+  const vote = ((S.kids[T.kid.id] || {}).votes || {})[c.id] || null, real = CARDS.some(x => x.id === c.id);
+  $('#react').innerHTML = `<span>Grown-up: how did it land?</span>${[['lit','Lit up'],['into','Into it'],['meh','Meh']].map(([v, l]) => `<button data-act="react" data-v="${v}" aria-pressed="false">${l}</button>`).join('')}` +
+    (real ? `<span class="vsep" aria-hidden="true"></span><button class="thumb" data-act="vote" data-v="up" aria-pressed="${vote === 'up'}" aria-label="Good question, more like this" title="Good question">${THUMB}</button><button class="thumb down" data-act="vote" data-v="down" aria-pressed="${vote === 'down'}" aria-label="Not for us, show fewer like this" title="Not for us">${THUMB}</button>` : '');
+  $('#sctl').innerHTML = `<button class="btn ghost" data-act="nudges">Nudges</button><button class="btn ghost" data-act="again">Read again</button><button class="btn ghost" data-act="memory">Memory</button><button class="btn ghost" data-act="wonder">Wonder</button>${T.fu.length ? `<button class="btn more" data-act="more">Tell me more!</button>` : ''}<button class="btn" data-act="next">${last ? 'Finish' : 'Next card'}</button>`;
   const id = T.i, wait = readAloud ? 2500 : 3000 + c.text.length * 50;
-  setTimeout(async () => { await speak(c.text); setTimeout(() => { if (T && T.i === id && view.name === 'session') lightsDown(); }, wait); }, T.lvl === 1 ? 300 : 750);
+  setTimeout(async () => { await speak(c.text); setTimeout(() => { const ll = T && T.log[id]; if (T && T.i === id && ll && !ll.more && view.name === 'session') lightsDown(); }, wait); }, T.lvl === 1 ? 300 : 750);
+}
+const THUMB = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10v11H4a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1h3zm0 0 4-8a2.5 2.5 0 0 1 2.5 2.5V9h5.6a2 2 0 0 1 2 2.3l-1.3 8A2 2 0 0 1 17.8 21H7"/></svg>';
+function tellMore() {
+  if (!T || !T.fu || !T.fu.length) return; wake(); stopSpeak();
+  const l = T.log[T.i]; if (!l) return; l.more = (l.more || 0) + 1;
+  const q = T.fu.shift(), n = l.more, total = n + T.fu.length;
+  const p = $('#cw .frontf .prompt'), tag = $('#cw .frontf .ctype');
+  if (p) { p.classList.remove('fu'); void p.offsetWidth; p.textContent = q; p.classList.add('fu'); }
+  if (tag) { tag.textContent = 'Tell me more · ' + n + ' of ' + total; tag.style.background = '#ff6b6b'; }
+  if (!T.fu.length) { const b = $('[data-act=more]'); if (b) b.remove(); }
+  if (T.lvl >= 2) chime(2, false);
+  const id = T.i, mark = l.more, wait = readAloud ? 2500 : 3000 + q.length * 50;
+  setTimeout(async () => { await speak(q); setTimeout(() => { const ll = T && T.log[id]; if (T && T.i === id && ll && ll.more === mark && view.name === 'session') lightsDown(); }, wait); }, 250);
 }
 function lightsDown() { const st = $('#stage'), nu = $('#nudge'); if (view.name === 'session' && nu && !nu.classList.contains('on') && !dlg.open && $('#cw.flipped')) st.classList.add('dim'); }
 function wake() { $('#stage').classList.remove('dim'); }
@@ -641,17 +744,28 @@ document.addEventListener('click', e => {
     case 'delkid2': closeDlg(); remove('kids', id); view = {name:'home'}; renderHome(); break;
     case 'close': closeDlg(); break;
     case 'home': renderHome(); window.scrollTo(0, 0); break;
-    case 'profile': renderProfile(id, 'map'); window.scrollTo(0, 0); break;
+    case 'profile': renderProfile(id, 'dash'); window.scrollTo(0, 0); break;
     case 'tab': renderProfile(id, b.dataset.v); break;
     case 'sparkle': { const v = b.dataset.v === 'auto' ? null : Number(b.dataset.v); save('kids', id, {...S.kids[id], sparkle:v}); break; }
     case 'start': startSession(id); break;
     case 'toback': showBack(); break;
     case 'flip': flip(); break;
-    case 'again': wake(); speak(T.deck[T.i].text); break;
+    case 'again': { wake(); const p = $('#cw .frontf .prompt'); speak(p ? p.textContent : T.deck[T.i].text); break; }
     case 'nudges': wake(); $('#nudge').classList.toggle('on'); break;
     case 'react': { const l = T && T.log[T.i]; if (!l) break; const on = b.getAttribute('aria-pressed') !== 'true'; l.react = on ? b.dataset.v : null;
       b.parentElement.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b && on)); break; }
     case 'next': nextCard(); break;
+    case 'more': tellMore(); break;
+    case 'vote': { const k = S.kids[T.kid.id]; if (!k) break; const c = T.deck[T.i], on = b.getAttribute('aria-pressed') !== 'true', votes = {...(k.votes || {})};
+      if (on) votes[c.id] = b.dataset.v; else delete votes[c.id];
+      b.parentElement.querySelectorAll('.thumb').forEach(x => x.setAttribute('aria-pressed', x === b && on));
+      const l = T.log[T.i]; if (l) l.vote = on ? b.dataset.v : null;
+      save('kids', T.kid.id, {...k, votes}); if (on) toast(b.dataset.v === 'up' ? 'Got it. More questions like this.' : 'Got it. Fewer like this, and this one won’t come back.'); break; }
+    case 'unvote': { const k = S.kids[b.dataset.k]; if (!k) break; const votes = {...(k.votes || {})}; delete votes[id]; save('kids', b.dataset.k, {...k, votes}); break; }
+    case 'setband': { const k = S.kids[id]; if (k) save('kids', id, {...k, band:b.dataset.v === 'auto' ? null : b.dataset.v}); break; }
+    case 'mixolder': { const k = S.kids[id]; if (k) save('kids', id, {...k, mixOlder:!k.mixOlder}); break; }
+    case 'topic': { const k = S.kids[id]; if (!k) break; const off = new Set(k.topicsOff || []); off.has(b.dataset.v) ? off.delete(b.dataset.v) : off.add(b.dataset.v);
+      if (off.size >= CATS.length) { toast('Keep at least one topic on.'); break; } save('kids', id, {...k, topicsOff:[...off]}); break; }
     case 'endsess': endSession(false); break;
     case 'closestage': closeStage(); break;
     case 'memory': stopSpeak(); wake(); memoryForm(); break;
@@ -706,7 +820,9 @@ document.addEventListener('click', e => {
   }
 });
 document.addEventListener('change', e => {
-  const t = e.target; if (t.dataset && t.dataset.act === 'explore') { const k = S.kids[t.dataset.id]; if (k) save('kids', t.dataset.id, {...k, explore:1 - Number(t.value) / 100}); }
+  const t = e.target;
+  if (t.dataset && t.dataset.act === 'depth') { const k = S.kids[t.dataset.id]; if (k) save('kids', t.dataset.id, {...k, depth:Number(t.value) / 100}); return; }
+  if (t.dataset && t.dataset.act === 'explore') { const k = S.kids[t.dataset.id]; if (k) save('kids', t.dataset.id, {...k, explore:1 - Number(t.value) / 100}); }
 });
 document.addEventListener('keydown', e => {
   if (view.name !== 'session' || dlg.open) return;

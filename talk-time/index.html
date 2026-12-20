@@ -189,7 +189,7 @@ textarea{min-height:110px;resize:vertical}
   .face{border-radius:26px;padding:22px 18px}
   .prompt{font-size:clamp(30px,8.4vw,40px)}
   .ctype{font-size:15px}
-  .react{padding:0 12px 6px;gap:5px;font-size:13px}.react span{width:100%;text-align:center}
+  .react{padding:0 12px 6px;gap:5px;font-size:13px}.react>span:first-child{width:100%;text-align:center}.react .vsep{height:22px;margin:0 2px}
   .react button{min-height:38px;padding:4px 14px;font-size:15px}
   .sctl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:0 12px calc(12px + env(safe-area-inset-bottom));min-height:0}
   .sctl .btn{font-size:14px;padding:6px 4px;min-height:48px;line-height:1.15;border-radius:14px}
@@ -209,12 +209,42 @@ textarea{min-height:110px;resize:vertical}
 }
 @media (min-width:601px){.pager{display:none}}
 </style>
+<style>
+/* Tell me more, thumbs, dashboard, settings */
+.btn.more{background:#fff3c9;color:#2a2342;border:2px solid #ffc93c}
+.prompt.fu{animation:fuin .45s ease}
+@keyframes fuin{from{opacity:0;transform:translateY(8px)}}
+.vsep{width:2px;height:26px;background:var(--line);margin:0 4px}
+.thumb{width:44px;min-height:40px;display:inline-grid;place-items:center;border:2px solid var(--line);border-radius:12px;color:var(--mute);background:#fff}
+.thumb.down svg{transform:rotate(180deg)}
+.thumb[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+.thumb.down[aria-pressed=true]{background:#8a8499;border-color:#8a8499}
+.dial .btn[aria-pressed=true]{background:var(--blue);color:#fff;border-color:var(--blue)}
+.chips.topics button[aria-pressed=false]{color:var(--mute);text-decoration:line-through;background:#f7f4ee}
+.tiles2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:14px}
+.tile2{background:var(--card);border-radius:22px;padding:16px 18px;box-shadow:0 2px 0 var(--line),0 8px 24px rgba(74,168,240,.08)}
+.tile2 b{display:block;font:800 40px/1 "Baloo 2",sans-serif;color:var(--plum)}.tile2 small{font-weight:700;color:var(--mute);font-size:14px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;max-width:420px}
+.cal .cw{text-align:center;font-size:13px;font-weight:800;color:var(--mute)}
+.cal .cd{aspect-ratio:1;display:grid;place-items:center;border-radius:50%;font-size:14px;font-weight:700;color:var(--mute);background:#f5f9ff}
+.cal .cd.on{background:var(--coral);color:#fff}.cal .cd.today{box-shadow:0 0 0 3px var(--blue) inset}.cal .cd.fut{opacity:.35}
+.qlist{margin:0 0 8px;padding-left:20px}.qlist li{margin:6px 0}.qlist .btn{margin-left:6px;vertical-align:middle}
+@media (max-width:600px){
+  .sctl .btn.more{grid-column:span 2;font-size:17px}
+  .sctl .btn.more ~ .btn:last-child{grid-column:span 2}
+  .react .thumb{min-height:38px;width:42px}
+  .react button{padding:4px 11px}
+  .tile2 b{font-size:34px}
+}
+#stage.on ~ #toast{bottom:auto;top:64px}
+</style>
 <dialog id="dlg"></dialog>
 <div id="toast" role="status"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
 <script src="/talk-time/cards.js"></script>
 <script src="/talk-time/spark.js"></script>
+<script src="/talk-time/follow.js"></script>
 <script src="/talk-time/app.js"></script>
 </body>
 </html>

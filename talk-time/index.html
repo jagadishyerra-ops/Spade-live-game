@@ -2,10 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="tt-version" content="202612202301">
+<meta name="tt-version" content="202612210649">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Talk Time</title>
-<style id="fonts">@font-face{font-family:Andika;font-weight:400;font-style:normal;font-display:swap;src:url(/talk-time/fonts/andika-latin-400-normal.woff2?v=202612202301) format('woff2')}@font-face{font-family:Andika;font-weight:700;font-style:normal;font-display:swap;src:url(/talk-time/fonts/andika-latin-700-normal.woff2?v=202612202301) format('woff2')}@font-face{font-family:Mali;font-weight:600;font-style:normal;font-display:swap;src:url(/talk-time/fonts/mali-latin-600-normal.woff2?v=202612202301) format('woff2')}@font-face{font-family:Mali;font-weight:700;font-style:normal;font-display:swap;src:url(/talk-time/fonts/mali-latin-700-normal.woff2?v=202612202301) format('woff2')}:root{--fh:Mali,"Trebuchet MS",system-ui,sans-serif;--fb:Andika,"Trebuchet MS",system-ui,sans-serif}button,input,textarea,select{font-family:inherit}</style>
+<style id="fonts">@font-face{font-family:Andika;font-weight:400;font-style:normal;font-display:swap;src:url(/talk-time/fonts/andika-latin-400-normal.woff2?v=202612210649) format('woff2')}@font-face{font-family:Andika;font-weight:700;font-style:normal;font-display:swap;src:url(/talk-time/fonts/andika-latin-700-normal.woff2?v=202612210649) format('woff2')}@font-face{font-family:Mali;font-weight:600;font-style:normal;font-display:swap;src:url(/talk-time/fonts/mali-latin-600-normal.woff2?v=202612210649) format('woff2')}@font-face{font-family:Mali;font-weight:700;font-style:normal;font-display:swap;src:url(/talk-time/fonts/mali-latin-700-normal.woff2?v=202612210649) format('woff2')}:root{--fh:Mali,"Trebuchet MS",system-ui,sans-serif;--fb:Andika,"Trebuchet MS",system-ui,sans-serif}button,input,textarea,select{font-family:inherit}</style>
 <style>
 /* VOICE: soft, calm, cozy; a bedtime picture book, never loud.
    IDEA: a deck of pastel cards on a cream table, each with its own little line icon.
@@ -34,12 +34,14 @@ button,.btn,.seg button,.tabs button,.chips button,label.f{font-family:var(--fh)
 .howbar{display:flex;align-items:center;gap:12px;width:100%;padding:10px 14px;text-align:left;font-size:18px;font-weight:600;color:var(--ink);min-height:52px}
 .howbar .lico{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#f1ecf8;border:2px solid #cdbfe7;color:#7a60b4;flex:none}.howbar .lico svg{width:19px;height:19px}
 .howbar .hl{flex:1}.howbar .chev{font-size:26px;line-height:1;color:var(--mute);transition:transform .2s}.howbox.open .chev{transform:rotate(90deg)}
-.howbox>.howgrid{margin-top:4px!important}
+.hero.welcome>.howgrid{margin-top:4px!important}
 @media (max-width:600px){.howbox{margin-bottom:12px;border-radius:18px}.howbar{font-size:16px;min-height:46px;padding:6px 12px}.howbox.open{padding:2px 10px 10px}}
 .welcome h2{white-space:nowrap}
 @media (max-width:600px){section.hero.welcome{grid-template-columns:minmax(0,1fr) 56px;align-items:center}section.hero.welcome .wbud{width:56px;align-self:center}section.hero.welcome .wtext h2{font-size:clamp(16px,5.25vw,26px);margin:0}}
 .sparknow{margin:12px 0 0;background:#f7f3ea;border-radius:14px;padding:10px 12px}
 .joinrow{display:flex;gap:8px;align-items:stretch}.joinrow input{flex:1;min-width:0;text-transform:uppercase;letter-spacing:3px;font-size:18px;padding:8px 12px;border:2px solid var(--line);border-radius:12px;background:#fff}
+.howlink{display:inline-flex;align-items:center;gap:4px;margin-top:6px;padding:4px 0;font-size:15px;font-weight:600;color:var(--mute);background:none;border:0;min-height:32px}
+.howlink .chev{display:inline-block;font-size:18px;line-height:1;transition:transform .2s}.howlink[aria-expanded=true] .chev{transform:rotate(90deg)}.howlink:hover{color:var(--ink)}
 </style>
 </head>
 <body>
@@ -434,17 +436,17 @@ input[type=text],input[type=month],textarea{background:#faf7f1;border-color:var(
 .welcome h2{font-size:clamp(28px,4vw,40px);margin-bottom:6px}
 .welcome p{margin:0 0 12px}
 .hero.welcome .wbud{width:clamp(96px,14vw,150px);margin:0}
-.howbox>.howgrid{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin:14px 0 0;width:auto;max-width:none;justify-self:stretch;align-self:start;text-align:left}.howbox .howgrid .ltile{padding:12px 14px}.howbox .howgrid .ltile h3{font-size:18px}.howbox .howgrid .ltile p{font-size:15px;margin:0}
-@media (max-width:600px){.howbox>.howgrid{grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.howbox .howgrid .ltile{padding:10px 11px;border-radius:16px}.howbox .howgrid .ltile .lico{width:34px;height:34px;margin-bottom:4px}.howbox .howgrid .ltile .lico svg{width:19px;height:19px}.howbox .howgrid .ltile h3{font-size:16px}.howbox .howgrid .ltile p{font-size:13.5px;line-height:1.3}.howbox .howgrid .ltile:last-child{grid-column:1/-1}}
+.hero.welcome>.howgrid{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin:14px 0 0;width:auto;max-width:none;justify-self:stretch;align-self:start;text-align:left}.hero.welcome .howgrid .ltile{padding:12px 14px}.hero.welcome .howgrid .ltile h3{font-size:18px}.hero.welcome .howgrid .ltile p{font-size:15px;margin:0}
+@media (max-width:600px){.hero.welcome>.howgrid{grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.hero.welcome .howgrid .ltile{padding:10px 11px;border-radius:16px}.hero.welcome .howgrid .ltile .lico{width:34px;height:34px;margin-bottom:4px}.hero.welcome .howgrid .ltile .lico svg{width:19px;height:19px}.hero.welcome .howgrid .ltile h3{font-size:16px}.hero.welcome .howgrid .ltile p{font-size:13.5px;line-height:1.3}.hero.welcome .howgrid .ltile:last-child{grid-column:1/-1}}
 .hero.welcome{overflow:hidden}.welcome .wbud .pip{width:100%;height:auto;display:block;margin:0}
 @media (max-width:600px){.hero.welcome{grid-template-columns:minmax(0,1fr) 76px;gap:10px}.hero.welcome .wbud{width:76px;align-self:start;justify-self:end;margin:0}.welcome h2{font-size:26px}}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
-<script src="/talk-time/buddies.js?v=202612202301"></script>
-<script src="/talk-time/cards.js?v=202612202301"></script>
-<script src="/talk-time/spark.js?v=202612202301"></script>
-<script src="/talk-time/follow.js?v=202612202301"></script>
-<script src="/talk-time/riddles.js?v=202612202301"></script>
-<script src="/talk-time/app.js?v=202612202301"></script>
+<script src="/talk-time/buddies.js?v=202612210649"></script>
+<script src="/talk-time/cards.js?v=202612210649"></script>
+<script src="/talk-time/spark.js?v=202612210649"></script>
+<script src="/talk-time/follow.js?v=202612210649"></script>
+<script src="/talk-time/riddles.js?v=202612210649"></script>
+<script src="/talk-time/app.js?v=202612210649"></script>
 </body>
 </html>

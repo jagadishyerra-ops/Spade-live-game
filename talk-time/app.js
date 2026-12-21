@@ -960,7 +960,7 @@ function authShell(inner) { view = {name:'auth'}; $('#app').innerHTML = `<sectio
 function renderAuth() {
   view = {name:'auth'};
   const I = ICONS, P = PAL, tile = (pal, icon, title, text) => `<div class="ltile" style="--cbg:${P[pal].bg};--cline:${P[pal].line};--cink:${P[pal].ink}"><span class="lico">${I[icon] || ''}</span><h3>${title}</h3><p>${text}</p></div>`;
-  $('#app').innerHTML = `<div class="land">
+  $('#app').innerHTML = openAppNote() + `<div class="land">
   <section class="lhero">
     <div class="ltext"><p class="eyebrow">For kids ages 3–11 and their grown-ups</p>
       <h2>15 minutes a day to really talk with your kids.</h2>
@@ -1141,7 +1141,7 @@ if (isStandalone()) lsSet('tt_installed', true);
   if (window.claude || isStandalone()) return;
   try { if (navigator.getInstalledRelatedApps) { const r = await navigator.getInstalledRelatedApps(); if (r && r.length) appKnown = true; else lsSet('tt_installed', false); } } catch (e) {}
   if (!appKnown && lsGet('tt_installed', false) && !navigator.getInstalledRelatedApps) appKnown = true;
-  if (appKnown && view && view.name === 'home') rerender();
+  if (appKnown && !document.querySelector('.appnote') && (!view || view.name === 'home' || view.name === 'auth')) { const a = $('#app'); if (a) a.insertAdjacentHTML('afterbegin', openAppNote()); }
 })();
 function openAppNote() {
   if (window.claude || isStandalone() || !appKnown) return '';

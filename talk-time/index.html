@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Talk Time</title>
-<style id="fonts">@font-face{font-family:Andika;font-weight:400;font-style:normal;font-display:swap;src:url(/talk-time/fonts/andika-latin-400-normal.woff2) format('woff2')}@font-face{font-family:Andika;font-weight:700;font-style:normal;font-display:swap;src:url(/talk-time/fonts/andika-latin-700-normal.woff2) format('woff2')}@font-face{font-family:Grandstander;font-weight:600;font-style:normal;font-display:swap;src:url(/talk-time/fonts/grandstander-latin-600-normal.woff2) format('woff2')}@font-face{font-family:Grandstander;font-weight:800;font-style:normal;font-display:swap;src:url(/talk-time/fonts/grandstander-latin-800-normal.woff2) format('woff2')}:root{--fh:Grandstander,"Comic Sans MS",system-ui,sans-serif;--fb:Andika,"Trebuchet MS",system-ui,sans-serif}button,input,textarea,select{font-family:inherit}</style>
+<style id="fonts">@font-face{font-family:Andika;font-weight:400;font-style:normal;font-display:swap;src:url(/talk-time/fonts/andika-latin-400-normal.woff2) format('woff2')}@font-face{font-family:Andika;font-weight:700;font-style:normal;font-display:swap;src:url(/talk-time/fonts/andika-latin-700-normal.woff2) format('woff2')}@font-face{font-family:Mali;font-weight:600;font-style:normal;font-display:swap;src:url(/talk-time/fonts/mali-latin-600-normal.woff2) format('woff2')}@font-face{font-family:Mali;font-weight:700;font-style:normal;font-display:swap;src:url(/talk-time/fonts/mali-latin-700-normal.woff2) format('woff2')}:root{--fh:Mali,"Trebuchet MS",system-ui,sans-serif;--fb:Andika,"Trebuchet MS",system-ui,sans-serif}button,input,textarea,select{font-family:inherit}</style>
 <style>
 /* VOICE: soft, calm, cozy; a bedtime picture book, never loud.
    IDEA: a deck of pastel cards on a cream table, each with its own little line icon.
    PICTURE: the kid's buddy and one big card; the passion map is the parent's picture.
    COLOUR: cream ground, blush / sage / butter / powder / lavender cards with thin outlines, sage for actions, deep navy for talking time.
-   TYPE: Andika (made for beginning readers) for card text and body; Grandstander (playful, kid-made feel) for headings, labels and buttons. LAYOUT: one card centre stage; kid pages in tabs. */
+   TYPE: Andika (made for beginning readers) for card text and body; Mali (hand-lettered) for headings, card questions, labels and buttons. LAYOUT: one card centre stage; kid pages in tabs. */
 :root{color-scheme:light;--bg:#fffaf0;--sky:#e8f5ff;--ink:#2a2342;--mute:#6f6886;--card:#ffffff;--line:#f0e4cc;--plum:#5b3f99;--sun:#ffc93c;--coral:#ff6b6b;--leaf:#3fb37f;--blue:#4aa8f0;--bar:#ff6b6b;--track:#fbefd6}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:linear-gradient(180deg,var(--sky) 0,var(--bg) 420px) no-repeat,var(--bg);color:var(--ink);font:18.5px/1.5 var(--fb);overflow-x:clip;-webkit-tap-highlight-color:transparent}
@@ -21,7 +21,7 @@ button{cursor:pointer;border:0;background:none;min-height:44px;border-radius:14p
 .btn{background:var(--coral);color:#fff;font-weight:800;padding:10px 20px}.btn.ghost{background:transparent;color:var(--ink);border:2px solid var(--line)}.btn.sm{padding:6px 14px;min-height:40px;font-size:15px}
 .btn[disabled]{opacity:.5;cursor:wait}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-button,.btn,.seg button,.tabs button,.chips button,label.f{font-family:var(--fh)}input,textarea,select{font-family:var(--fb)!important}
+button,.btn,.seg button,.tabs button,.chips button,label.f{font-family:var(--fh)}button,.btn{font-weight:600!important}h1,h2,h3,.prompt,.ranswer{font-weight:700!important}input,textarea,select{font-family:var(--fb)!important}
 </style>
 </head>
 <body>
@@ -374,7 +374,7 @@ header.top h1{color:var(--ink);font-size:clamp(30px,4.6vw,44px)}
 .frontf{background:var(--cbg,#fff);border:2.5px solid var(--cline,#e6dccb)}
 .ctype{display:inline-flex;align-items:center;gap:8px;background:#fff!important;color:var(--cink,#5874a3);border:2px solid var(--cline,#e6dccb);padding:4px 14px 4px 10px;border-radius:999px;font-weight:800}
 .ctype svg{width:22px;height:22px;flex:none}
-.prompt{font-family:var(--fb);font-weight:700;color:var(--ink);letter-spacing:-.005em}
+.prompt{font-family:var(--fh);font-weight:700;color:var(--ink)}
 .gold .frontf{background:#fdf3de;box-shadow:0 0 0 4px #f2c96b,0 12px 30px rgba(200,160,60,.25)}
 .react button,.thumb{border-color:var(--line);background:#fff}.react button[aria-pressed=true]{background:var(--act);border-color:var(--act)!important;color:#fff}
 .thumb[aria-pressed=true]{background:var(--act);border-color:var(--act);color:#fff}

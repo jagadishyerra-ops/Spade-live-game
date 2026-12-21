@@ -3,9 +3,43 @@
   "redirects": [
     {
       "source": "/",
-      "missing": [{ "type": "host", "value": "spade-live-game.*" }],
+      "missing": [
+        {
+          "type": "host",
+          "value": "spade-live-game.*"
+        }
+      ],
       "destination": "/planner",
       "permanent": false
+    }
+  ],
+  "headers": [
+    {
+      "source": "/talk-time",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, no-store, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/talk-time/",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, no-store, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/talk-time/index.html",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, no-store, must-revalidate"
+        }
+      ]
     }
   ]
 }

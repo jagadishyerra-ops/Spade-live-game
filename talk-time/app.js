@@ -361,7 +361,7 @@ function kidForm(id) {
 }
 function settingsForm() {
   const [a, b] = parents();
-  openDlg(`<h2>Settings</h2>
+  openDlg(`<h2>Account &amp; settings</h2>
   <label class="f">First grown-up<input type="text" id="p1" value="${esc(a)}" maxlength="20"></label>
   <label class="f">Second grown-up<input type="text" id="p2" value="${esc(b)}" maxlength="20"></label>
   <label class="chk"><input type="checkbox" id="rd" ${readAloud ? 'checked' : ''}> Read cards and answers out loud</label>
@@ -1093,3 +1093,17 @@ else { loadLocal(); paintLeader(); renderHome(); }
   view.status = null; rerender();
 })();
 }
+
+// Pick up new versions when an open tab comes back to the front (not during a talk).
+(function () {
+  if (window.claude) return;
+  const mine = (document.querySelector('meta[name=tt-version]') || {}).content; if (!mine || mine === 'dev') return;
+  let busy = false;
+  async function check() {
+    const st = document.getElementById('stage'), dl = document.getElementById('dlg');
+    if (busy || document.visibilityState !== 'visible' || (st && st.classList.contains('on')) || (dl && dl.open)) return; busy = true;
+    try { const r = await fetch(location.pathname + '?vcheck=' + Date.now(), {cache:'no-store'}); const t = await r.text(); const m = t.match(/name="tt-version" content="([^"]+)"/); if (m && m[1] !== mine) location.reload(); } catch (e) {}
+    busy = false;
+  }
+  document.addEventListener('visibilitychange', check); setInterval(check, 30 * 60 * 1000);
+})();

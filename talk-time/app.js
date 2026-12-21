@@ -1,7 +1,7 @@
 {
 /* ======================= basics ======================= */
 const $ = s => document.querySelector(s);
-let appKnown = false, installEvt = null;
+let installEvt = null;
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
@@ -187,7 +187,7 @@ function kidsSorted() { return list('kids').sort((a, b) => (a.created || 0) - (b
 function renderHome() {
   view = {name:'home', status:view.status};
   const kids = kidsSorted();
-  let h = openAppNote() + `<p class="status" id="syncline">${esc(syncText())}</p>${mode === 'local' && !window.claude && !view.status ? `<p class="status" style="margin-top:-6px"><button class="linkbtn" data-act="gosignin">Sign in or join your partner</button></p>` : ''}`;
+  let h = `<p class="status" id="syncline">${esc(syncText())}</p>${mode === 'local' && !window.claude && !view.status ? `<p class="status" style="margin-top:-6px"><button class="linkbtn" data-act="gosignin">Sign in or join your partner</button></p>` : ''}`;
   if (mode === 'sb' && localHasData() && !lsGet('tt_moved', false)) h += `<div class="handoff" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span style="flex:1;min-width:200px"><strong>This device has Talk Time data saved before you signed in.</strong> Move it into your family so it syncs everywhere?</span><button class="btn" data-act="movelocal">Move it</button><button class="btn ghost sm" data-act="dismissmove">Not now</button></div>`;
   if (!kids.length) {
     h += `<section class="hero"><div><h2>Find what lights them up.</h2><p>Fifteen minutes a day of real talk, built to discover your kid’s passions and grow them into learning.</p>
@@ -900,7 +900,6 @@ document.addEventListener('click', e => {
     case 'joinfam': joinFamily(b); break;
     case 'joinfam2': joinAnother(b); break;
     case 'reload': location.reload(); break;
-    case 'appnoteoff': try { sessionStorage.setItem('tt_appnote', '1'); } catch (e) {} { const n = document.querySelector('.appnote'); if (n) n.remove(); } break;
     case 'install': if (installEvt) { installEvt.prompt(); installEvt.userChoice.finally(() => { installEvt = null; closeDlg(); }); } break;
     case 'shareinvite': { const url = location.origin + location.pathname + '?join=' + fam.invite_code, text = `Join our family on Talk Time so we both see the kids’ talks, notes and quests: ${url}`;
       if (navigator.share) navigator.share({title:'Join our Talk Time family', text}).catch(() => {});
@@ -960,7 +959,7 @@ function authShell(inner) { view = {name:'auth'}; $('#app').innerHTML = `<sectio
 function renderAuth() {
   view = {name:'auth'};
   const I = ICONS, P = PAL, tile = (pal, icon, title, text) => `<div class="ltile" style="--cbg:${P[pal].bg};--cline:${P[pal].line};--cink:${P[pal].ink}"><span class="lico">${I[icon] || ''}</span><h3>${title}</h3><p>${text}</p></div>`;
-  $('#app').innerHTML = openAppNote() + `<div class="land">
+  $('#app').innerHTML = `<div class="land">
   <section class="lhero">
     <div class="ltext"><p class="eyebrow">For kids ages 3–11 and their grown-ups</p>
       <h2>15 minutes a day to really talk with your kids.</h2>
@@ -1135,19 +1134,7 @@ else noSync();
 })();
 // Home screen app: lets the browser install Talk Time so it opens full screen.
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });
-window.addEventListener('appinstalled', () => { installEvt = null; lsSet('tt_installed', true); toast('Talk Time is on your home screen.'); });
-if (isStandalone()) lsSet('tt_installed', true);
-(async () => {
-  if (window.claude || isStandalone()) return;
-  try { if (navigator.getInstalledRelatedApps) { const r = await navigator.getInstalledRelatedApps(); if (r && r.length) appKnown = true; else lsSet('tt_installed', false); } } catch (e) {}
-  if (!appKnown && lsGet('tt_installed', false) && !navigator.getInstalledRelatedApps) appKnown = true;
-  if (appKnown && !document.querySelector('.appnote') && (!view || view.name === 'home' || view.name === 'auth')) { const a = $('#app'); if (a) a.insertAdjacentHTML('afterbegin', openAppNote()); }
-})();
-function openAppNote() {
-  if (window.claude || isStandalone() || !appKnown) return '';
-  try { if (sessionStorage.getItem('tt_appnote')) return ''; } catch (e) {}
-  return '<div class="appnote" role="note"><span class="lico">' + (ICONS.star || '') + '</span><p><strong>Talk Time is on your home screen.</strong> Open it from there for full screen.</p><button class="x" data-act="appnoteoff" aria-label="Dismiss">×</button></div>';
-}
+window.addEventListener('appinstalled', () => { installEvt = null; toast('Talk Time is on your home screen.'); });
 if (!window.claude && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/talk-time/sw.js', {scope:'/talk-time'}).catch(() => {});
 function isStandalone() { return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true; }
 function installHTML() {

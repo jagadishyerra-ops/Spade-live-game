@@ -26,11 +26,5 @@
       "purpose": "maskable"
     }
   ],
-  "related_applications": [
-    {
-      "platform": "webapp",
-      "url": "https://tiny-apps-mu.vercel.app/talk-time/manifest.webmanifest"
-    }
-  ],
   "id": "/talk-time"
 }

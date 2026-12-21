@@ -364,14 +364,17 @@ function kidForm(id) {
 function settingsForm() {
   const [a, b] = parents();
   openDlg(`<h2>Account &amp; settings</h2>
+  ${mode === 'sb' && fam ? `<div class="panel" style="background:#f1f7ff;padding:16px"><p style="margin:0 0 6px"><strong>${esc(fam.name)}</strong> · signed in as ${esc(user && user.email || '')}</p><p style="margin:0 0 10px">Invite code for your partner: <strong style="font-size:22px;letter-spacing:2px">${esc(fam.invite_code)}</strong></p><div class="acts" style="justify-content:flex-start">${localHasData() ? '<button type="button" class="btn ghost sm" data-act="movelocal">Move this device’s data into the family</button>' : ''}<button type="button" class="btn ghost sm" data-act="signout">Sign out</button></div>
+    ${myFams.length > 1 ? `<p style="margin:14px 0 6px;font-weight:700">Your families</p><div class="chips">${myFams.map(f => `<button type="button" data-act="switchfam" data-id="${esc(f.id)}" aria-pressed="${f.id === fam.id}">${esc(f.name)} · ${esc(f.invite_code)}</button>`).join('')}</div>` : ''}
+    <p style="margin:14px 0 6px;font-weight:700">Join a family with a code</p><p class="empty" style="font-size:14px;margin:0 0 8px">Got a code from your partner? Enter it to see their kids, notes and quests.</p>
+    <div class="joinrow"><input type="text" id="joinCode" maxlength="6" placeholder="ABC123" autocapitalize="characters" aria-label="Family code"><button type="button" class="btn sm" data-act="joinfam2">Join</button></div></div>` : ''}
+  ${mode === 'local' && sb ? `<div class="panel" style="background:#f1f7ff;padding:16px"><p style="margin:0 0 10px">You’re using Talk Time on this device only. To join your partner’s family, sign in with your email, then choose <strong>Join my partner</strong> and enter their code.</p><button type="button" class="btn sm" data-act="gosignin">Sign in or join a family</button></div>` : ''}
   <label class="f">First grown-up<input type="text" id="p1" value="${esc(a)}" maxlength="20"></label>
   <label class="f">Second grown-up<input type="text" id="p2" value="${esc(b)}" maxlength="20"></label>
   <label class="chk"><input type="checkbox" id="rd" ${readAloud ? 'checked' : ''}> Read cards and answers out loud</label>
   <div class="f" style="font-weight:800">Voice<div class="chips" id="voiceC"></div></div>
   <button type="button" class="btn ghost sm" data-act="trysay" style="align-self:flex-start">Try it</button>
   <p class="empty" style="font-size:14px">✦ marks the most natural voices. For a warmer voice on iPhone or iPad: Settings › Accessibility › Spoken Content › Voices › English, then download an Enhanced or Premium voice such as Ava or Zoe. It will show up here.</p>
-  ${mode === 'sb' && fam ? `<div class="panel" style="background:#f1f7ff;padding:16px"><p style="margin:0 0 6px"><strong>${esc(fam.name)}</strong> · signed in as ${esc(user && user.email || '')}</p><p style="margin:0 0 10px">Invite code for your partner: <strong style="font-size:22px;letter-spacing:2px">${esc(fam.invite_code)}</strong></p><div class="acts" style="justify-content:flex-start">${localHasData() ? '<button type="button" class="btn ghost sm" data-act="movelocal">Move this device’s data into the family</button>' : ''}<button type="button" class="btn ghost sm" data-act="signout">Sign out</button></div></div>` : ''}
-  ${mode === 'local' && sb ? `<div class="panel" style="background:#f1f7ff;padding:16px"><p style="margin:0 0 10px">You’re using Talk Time on this device only.</p><button type="button" class="btn sm" data-act="gosignin">Sign in to sync with your family</button></div>` : ''}
   <p class="empty" style="font-size:14px">${esc(mode === 'sb' ? 'Kids, notes, quests and wonders sync to everyone in your family. Private notes stay with the grown-up who wrote them.' : mode === 'db' ? 'Kids, notes, quests and wonders are shared with anyone you share this page with. Private notes stay with the grown-up who wrote them and are never sent to Claude.' : 'Everything is saved on this device only.')}</p>
   <div class="acts"><button type="button" class="btn ghost" data-act="close">Cancel</button><button type="button" class="btn" data-act="savesettings">Save</button></div>`);
   paintVoices();
@@ -900,6 +903,8 @@ document.addEventListener('click', e => {
     case 'gosignin': closeDlg(); lsSet('tt_skipauth', false); S.kids = {}; for (const c of COLS) S[c] = {}; renderAuth(); break;
     case 'mkfam': makeFamily(b); break;
     case 'joinfam': joinFamily(b); break;
+    case 'joinfam2': joinAnother(b); break;
+    case 'switchfam': if (id && (!fam || id !== fam.id)) { lsSet('tt_fam', id); location.reload(); } break;
     case 'movelocal': closeDlg(); moveLocal(); break;
     case 'dismissmove': lsSet('tt_moved', true); renderHome(); break;
     case 'signout': closeDlg(); user = null; sb.auth.signOut().finally(() => location.reload()); break;
@@ -1026,10 +1031,18 @@ async function makeFamily(b) {
 }
 async function joinFamily(b) {
   const code = ($('#famCode').value || '').trim().toUpperCase(); if (code.length < 6) { toast('Enter the 6-character code.'); return; }
-  b.disabled = true; const {error, signedOut} = await rpcAuthed('join_family', {p_code:code});
+  b.disabled = true; const {data:jf, error, signedOut} = await rpcAuthed('join_family', {p_code:code}); if (jf) lsSet('tt_fam', jf);
   if (signedOut) { toast('You’ve been signed out. Please sign in again.'); renderAuth(); return; }
   if (error) { b.disabled = false; toast(/not found/i.test(error.message) ? 'That invite code wasn’t found.' : 'Couldn’t join. Try again.'); return; }
   await afterSignIn();
+}
+async function joinAnother(b) {
+  const code = ($('#joinCode').value || '').trim().toUpperCase(); if (code.length < 6) { toast('Enter the 6-character code.'); return; }
+  if (fam && code === String(fam.invite_code).toUpperCase()) { toast('You’re already in this family.'); return; }
+  b.disabled = true; const {data, error, signedOut} = await rpcAuthed('join_family', {p_code:code});
+  if (signedOut) { toast('You’ve been signed out. Please sign in again.'); renderAuth(); return; }
+  if (error || !data) { b.disabled = false; toast(error && /not found/i.test(error.message) ? 'That code wasn’t found. Check it with your partner.' : 'Couldn’t join. Try again.'); return; }
+  lsSet('tt_fam', data); toast('Joined! Opening your family…'); setTimeout(() => location.reload(), 600);
 }
 async function sbSave(col, id, obj) {
   if (!fam) return;
@@ -1046,7 +1059,7 @@ async function loadFamily() {
     if (data.length < step) break; from += step;
   }
 }
-let sbChan = null;
+let sbChan = null, myFams = [];
 function subscribeSb() {
   if (sbChan) return;
   sbChan = sb.channel('family-' + fam.id).on('postgres_changes', {event:'*', schema:'public', table:'items', filter:'family_id=eq.' + fam.id}, p => {
@@ -1060,7 +1073,9 @@ async function afterSignIn() {
   if (data) data.sort((x, y) => String((x.families || {}).created_at).localeCompare(String((y.families || {}).created_at)));
   if (error) { authShell('<h2>Can’t reach Talk Time</h2><p>Check your connection and reload the page.</p>'); return; }
   if (!data.length || !data[0].families) { renderFamilySetup(); return; }
-  fam = data[0].families; mode = 'sb'; view = {name:'home'};
+  myFams = data.map(d => d.families).filter(Boolean);
+  const want = lsGet('tt_fam', null);
+  fam = myFams.find(f => f.id === want) || myFams[0]; mode = 'sb'; view = {name:'home'};
   $('#app').innerHTML = '<p class="status">Loading your family…</p>';
   await loadFamily(); subscribeSb(); paintLeader(); renderHome();
 }

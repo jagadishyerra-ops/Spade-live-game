@@ -373,7 +373,7 @@ function wonderForm(kidId) {
 }
 function foundForm(wid) {
   const w = S.wonders[wid]; if (!w) return;
-  openDlg(`<h2>We found out!</h2><p style="font:700 22px/1.2 Nunito,sans-serif;margin:0">${esc(w.text)}</p>
+  openDlg(`<h2>We found out!</h2><p style="font:700 22px/1.25 var(--fb);margin:0">${esc(w.text)}</p>
   <div class="f" style="font-weight:800">How?<div class="chips" id="howC">${HOW.map(h => `<button type="button" data-act="chip" data-one="1" data-v="${esc(h)}" aria-pressed="false">${esc(h)}</button>`).join('')}</div></div>
   <label class="f">What did you find out?<textarea id="foundT" maxlength="600"></textarea></label>${micHTML('foundT')}
   <div class="acts"><button type="button" class="btn ghost" data-act="close">Cancel</button><button type="button" class="btn" data-act="savefound" data-id="${esc(wid)}">Save</button></div>`);
@@ -631,7 +631,7 @@ function flip() {
   const vote = ((S.kids[T.kid.id] || {}).votes || {})[c.id] || null, real = CARDS.some(x => x.id === c.id) || RIDDLES.some(x => x.id === c.id);
   $('#react').innerHTML = `<span>Grown-up: how did it land?</span>${[['lit','Lit up'],['into','Into it'],['meh','Meh']].map(([v, l]) => `<button data-act="react" data-v="${v}" aria-pressed="false">${l}</button>`).join('')}` +
     (real ? `<span class="vsep" aria-hidden="true"></span><button class="thumb" data-act="vote" data-v="up" aria-pressed="${vote === 'up'}" aria-label="Good question, more like this" title="Good question">${THUMB}</button><button class="thumb down" data-act="vote" data-v="down" aria-pressed="${vote === 'down'}" aria-label="Not for us, show fewer like this" title="Not for us">${THUMB}</button>` : '');
-  $('#sctl').innerHTML = `<button class="btn ghost" data-act="nudges">Nudges</button><button class="btn ghost" data-act="again">Hear it again</button><button class="btn ghost" data-act="memory">Memory</button><button class="btn ghost" data-act="wonder">Wonder</button>${T.fu.length ? `<button class="btn more" data-act="more">Tell me more!</button>` : ''}<button class="btn" data-act="next">${last ? 'Finish' : 'Next card'}</button>`;
+  $('#sctl').innerHTML = `<button class="btn ghost" data-act="nudges">Nudges</button><button class="btn ghost" data-act="again">Read again</button><button class="btn ghost" data-act="memory">Memory</button><button class="btn ghost" data-act="wonder">Wonder</button>${T.fu.length ? `<button class="btn more" data-act="more">Tell me more!</button>` : ''}<button class="btn" data-act="next">${last ? 'Finish' : 'Next card'}</button>`;
   lightsDown(true);
   const id = T.i;
   setTimeout(() => { if (T && T.i === id && !(T.log[id] || {}).more) speak(c.text); }, T.lvl === 1 ? 300 : 700);

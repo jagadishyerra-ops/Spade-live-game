@@ -989,7 +989,7 @@ function renderAuth() {
     <label class="f">Family code<input type="text" id="auJoin" maxlength="6" placeholder="ABC123" autocapitalize="characters" value="${esc(invited || '')}" style="text-transform:uppercase;letter-spacing:3px"></label>
     <label class="f">Your email<input type="text" id="auEmail" inputmode="email" autocomplete="email" placeholder="you@example.com"></label>
     <button class="btn" data-act="sendcode" style="margin-top:12px">Email me an OTP</button>`
-      : `<label class="f">Family name<input type="text" id="auFam" maxlength="60" placeholder="The Yerra family"></label>
+      : `<label class="f">Family name<input type="text" id="auFam" maxlength="60" placeholder="e.g. The Parker family"></label>
     <label class="f">Your email<input type="text" id="auEmail" inputmode="email" autocomplete="email" placeholder="you@example.com"></label>
     <button class="btn" data-act="sendcode" style="margin-top:12px">Email me an OTP</button>
     <ul class="aperks"><li>No password. We email you a one-time passcode (OTP).</li><li>Both parents see the same kids, notes and quests</li><li>Works on any phone or tablet, nothing lost if you switch</li></ul>`}
@@ -1027,7 +1027,7 @@ async function verifyCode(b) {
 }
 function renderFamilySetup() {
   authShell(`<h2>One last step</h2><p>Start a new family, or join your partner’s with the family code from their account icon.</p>
-    <div class="grid2" style="margin-top:8px"><div class="panel" style="background:#f5f9ff"><h3>Start a new family</h3><label class="f">Family name<input type="text" id="famName" maxlength="60" placeholder="The Yerra family"></label><button class="btn" data-act="mkfam" style="margin-top:12px">Create</button></div>
+    <div class="grid2" style="margin-top:8px"><div class="panel" style="background:#f5f9ff"><h3>Start a new family</h3><label class="f">Family name<input type="text" id="famName" maxlength="60" placeholder="e.g. The Parker family"></label><button class="btn" data-act="mkfam" style="margin-top:12px">Create</button></div>
     <div class="panel" style="background:#f5f9ff"><h3>Join my partner’s family</h3><label class="f">Family code<input type="text" id="famCode" maxlength="6" placeholder="ABC123" style="text-transform:uppercase;letter-spacing:3px"></label><button class="btn" data-act="joinfam" style="margin-top:12px">Join</button></div></div>
     <p class="empty" style="margin-top:12px">Signed in as ${esc(user && user.email || '')}. <button class="btn ghost sm" data-act="signout">Sign out</button></p>`);
 }

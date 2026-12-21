@@ -2,10 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="tt-version" content="202612210653">
+<meta name="tt-version" content="202612210700">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Talk Time</title>
-<style id="fonts">@font-face{font-family:Andika;font-weight:400;font-style:normal;font-display:swap;src:url(/talk-time/fonts/andika-latin-400-normal.woff2?v=202612210653) format('woff2')}@font-face{font-family:Andika;font-weight:700;font-style:normal;font-display:swap;src:url(/talk-time/fonts/andika-latin-700-normal.woff2?v=202612210653) format('woff2')}@font-face{font-family:Mali;font-weight:600;font-style:normal;font-display:swap;src:url(/talk-time/fonts/mali-latin-600-normal.woff2?v=202612210653) format('woff2')}@font-face{font-family:Mali;font-weight:700;font-style:normal;font-display:swap;src:url(/talk-time/fonts/mali-latin-700-normal.woff2?v=202612210653) format('woff2')}:root{--fh:Mali,"Trebuchet MS",system-ui,sans-serif;--fb:Andika,"Trebuchet MS",system-ui,sans-serif}button,input,textarea,select{font-family:inherit}</style>
+<style id="fonts">@font-face{font-family:Andika;font-weight:400;font-style:normal;font-display:swap;src:url(/talk-time/fonts/andika-latin-400-normal.woff2?v=202612210700) format('woff2')}@font-face{font-family:Andika;font-weight:700;font-style:normal;font-display:swap;src:url(/talk-time/fonts/andika-latin-700-normal.woff2?v=202612210700) format('woff2')}@font-face{font-family:Mali;font-weight:600;font-style:normal;font-display:swap;src:url(/talk-time/fonts/mali-latin-600-normal.woff2?v=202612210700) format('woff2')}@font-face{font-family:Mali;font-weight:700;font-style:normal;font-display:swap;src:url(/talk-time/fonts/mali-latin-700-normal.woff2?v=202612210700) format('woff2')}:root{--fh:Mali,"Trebuchet MS",system-ui,sans-serif;--fb:Andika,"Trebuchet MS",system-ui,sans-serif}button,input,textarea,select{font-family:inherit}</style>
 <style>
 /* VOICE: soft, calm, cozy; a bedtime picture book, never loud.
    IDEA: a deck of pastel cards on a cream table, each with its own little line icon.
@@ -43,6 +43,12 @@ button,.btn,.seg button,.tabs button,.chips button,label.f{font-family:var(--fh)
 .howlink{display:inline-flex;align-items:center;gap:4px;margin-top:6px;padding:4px 0;font-size:15px;font-weight:600;color:var(--mute);background:none;border:0;min-height:32px}
 .howlink .chev{display:inline-block;font-size:18px;line-height:1;transition:transform .2s}.howlink[aria-expanded=true] .chev{transform:rotate(90deg)}.howlink:hover{color:var(--ink)}
 .linkbtn{background:none;border:0;padding:4px 0;color:var(--blue);font-weight:700;text-decoration:underline;font-size:inherit;min-height:32px}
+.aseg{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#fff;border:2px solid var(--line);border-radius:16px;padding:4px;margin:6px 0 12px;max-width:520px}
+.aseg button{border:0;background:transparent;border-radius:12px;padding:10px 6px;font-weight:600;font-size:16px;color:var(--ink);min-height:46px;line-height:1.15}
+.aseg button[aria-selected=true]{background:var(--blue);color:#fff}
+.lsign .ahelp{margin:0 0 8px;color:var(--mute);font-size:15px}.lsign .ahelp:last-child{margin-top:10px}
+.aperks{margin:14px 0 0;padding:0;list-style:none;display:grid;gap:6px;font-size:15px}.aperks li{padding-left:26px;position:relative}.aperks li::before{content:'✓';position:absolute;left:4px;color:var(--blue);font-weight:800}
+.anoacct{margin-top:20px;padding-top:16px;border-top:2px dashed var(--line);max-width:520px}.anoacct p{margin:0 0 10px;font-size:14.5px;color:var(--mute)}
 </style>
 </head>
 <body>
@@ -443,11 +449,11 @@ input[type=text],input[type=month],textarea{background:#faf7f1;border-color:var(
 @media (max-width:600px){.hero.welcome{grid-template-columns:minmax(0,1fr) 76px;gap:10px}.hero.welcome .wbud{width:76px;align-self:start;justify-self:end;margin:0}.welcome h2{font-size:26px}}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
-<script src="/talk-time/buddies.js?v=202612210653"></script>
-<script src="/talk-time/cards.js?v=202612210653"></script>
-<script src="/talk-time/spark.js?v=202612210653"></script>
-<script src="/talk-time/follow.js?v=202612210653"></script>
-<script src="/talk-time/riddles.js?v=202612210653"></script>
-<script src="/talk-time/app.js?v=202612210653"></script>
+<script src="/talk-time/buddies.js?v=202612210700"></script>
+<script src="/talk-time/cards.js?v=202612210700"></script>
+<script src="/talk-time/spark.js?v=202612210700"></script>
+<script src="/talk-time/follow.js?v=202612210700"></script>
+<script src="/talk-time/riddles.js?v=202612210700"></script>
+<script src="/talk-time/app.js?v=202612210700"></script>
 </body>
 </html>

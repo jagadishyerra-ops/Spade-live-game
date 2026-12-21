@@ -186,7 +186,7 @@ function kidsSorted() { return list('kids').sort((a, b) => (a.created || 0) - (b
 function renderHome() {
   view = {name:'home', status:view.status};
   const kids = kidsSorted();
-  let h = `<p class="status" id="syncline">${esc(syncText())}</p>${mode === 'local' && !window.claude && !view.status ? `<p class="status" style="margin-top:-6px"><button class="linkbtn" data-act="gosignin">Sign in or join your partner</button></p>` : ''}`;
+  let h = openAppNote() + `<p class="status" id="syncline">${esc(syncText())}</p>${mode === 'local' && !window.claude && !view.status ? `<p class="status" style="margin-top:-6px"><button class="linkbtn" data-act="gosignin">Sign in or join your partner</button></p>` : ''}`;
   if (mode === 'sb' && localHasData() && !lsGet('tt_moved', false)) h += `<div class="handoff" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span style="flex:1;min-width:200px"><strong>This device has Talk Time data saved before you signed in.</strong> Move it into your family so it syncs everywhere?</span><button class="btn" data-act="movelocal">Move it</button><button class="btn ghost sm" data-act="dismissmove">Not now</button></div>`;
   if (!kids.length) {
     h += `<section class="hero"><div><h2>Find what lights them up.</h2><p>Fifteen minutes a day of real talk, built to discover your kid’s passions and grow them into learning.</p>
@@ -899,6 +899,7 @@ document.addEventListener('click', e => {
     case 'joinfam': joinFamily(b); break;
     case 'joinfam2': joinAnother(b); break;
     case 'reload': location.reload(); break;
+    case 'appnoteoff': try { sessionStorage.setItem('tt_appnote', '1'); } catch (e) {} { const n = document.querySelector('.appnote'); if (n) n.remove(); } break;
     case 'install': if (installEvt) { installEvt.prompt(); installEvt.userChoice.finally(() => { installEvt = null; closeDlg(); }); } break;
     case 'shareinvite': { const url = location.origin + location.pathname + '?join=' + fam.invite_code, text = `Join our family on Talk Time so we both see the kids’ talks, notes and quests: ${url}`;
       if (navigator.share) navigator.share({title:'Join our Talk Time family', text}).catch(() => {});
@@ -1131,6 +1132,36 @@ else noSync();
   if (d) { db = d; mode = 'db'; try { uid = u ? await u.id() : null; } catch (e) { uid = null; } subscribe(); }
   if (window.claude) { view.status = null; rerender(); }
 })();
+// Home screen app: lets the browser install Talk Time so it opens full screen.
+let installEvt = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });
+window.addEventListener('appinstalled', () => { installEvt = null; lsSet('tt_installed', true); toast('Talk Time is on your home screen.'); });
+if (isStandalone()) lsSet('tt_installed', true);
+let appKnown = false;
+(async () => {
+  if (window.claude || isStandalone()) return;
+  try { if (navigator.getInstalledRelatedApps) { const r = await navigator.getInstalledRelatedApps(); if (r && r.length) appKnown = true; else lsSet('tt_installed', false); } } catch (e) {}
+  if (!appKnown && lsGet('tt_installed', false) && !navigator.getInstalledRelatedApps) appKnown = true;
+  if (appKnown && view && view.name === 'home') rerender();
+})();
+function openAppNote() {
+  if (window.claude || isStandalone() || !appKnown) return '';
+  try { if (sessionStorage.getItem('tt_appnote')) return ''; } catch (e) {}
+  return '<div class="appnote" role="note"><span class="lico">' + (ICONS.star || '') + '</span><p><strong>Talk Time is on your home screen.</strong> Open it from there for full screen.</p><button class="x" data-act="appnoteoff" aria-label="Dismiss">×</button></div>';
+}
+if (!window.claude && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/talk-time/sw.js', {scope:'/talk-time'}).catch(() => {});
+function isStandalone() { return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true; }
+function installHTML() {
+  if (window.claude) return '';
+  if (isStandalone()) return '<div class="installbox"><h3>Home screen app</h3><p style="margin:0">You’re using Talk Time from your home screen. 🎉</p></div>';
+  const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  let body;
+  if (installEvt) body = '<p>Opens full screen like an app, with no browser bars.</p><button type="button" class="btn sm" data-act="install">Add to home screen</button>';
+  else if (ios) body = '<p>Opens full screen like an app, with no browser bars.</p><ol><li>Open this page in <strong>Safari</strong>.</li><li>Tap the <strong>Share</strong> button (square with an arrow).</li><li>Tap <strong>Add to Home Screen</strong>, then <strong>Add</strong>.</li></ol>';
+  else body = '<p>Opens full screen like an app, with no browser bars.</p><ol><li>Tap the browser menu <strong>⋮</strong>.</li><li>Tap <strong>Add to Home screen</strong> or <strong>Install app</strong>.</li><li>Open Talk Time from the new icon.</li></ol>';
+  return '<div class="installbox"><h3>Add to home screen</h3>' + body + '</div>';
+}
+
 }
 
 // Pick up new versions when an open tab comes back to the front (not during a talk).
@@ -1146,20 +1177,3 @@ else noSync();
   }
   document.addEventListener('visibilitychange', check); setInterval(check, 30 * 60 * 1000);
 })();
-
-// Home screen app: lets the browser install Talk Time so it opens full screen.
-let installEvt = null;
-window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });
-window.addEventListener('appinstalled', () => { installEvt = null; toast('Talk Time is on your home screen.'); });
-if (!window.claude && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/talk-time/sw.js', {scope:'/talk-time'}).catch(() => {});
-function isStandalone() { return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true; }
-function installHTML() {
-  if (window.claude) return '';
-  if (isStandalone()) return '<div class="installbox"><h3>Home screen app</h3><p style="margin:0">You’re using Talk Time from your home screen. 🎉</p></div>';
-  const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  let body;
-  if (installEvt) body = '<p>Opens full screen like an app, with no browser bars.</p><button type="button" class="btn sm" data-act="install">Add to home screen</button>';
-  else if (ios) body = '<p>Opens full screen like an app, with no browser bars.</p><ol><li>Open this page in <strong>Safari</strong>.</li><li>Tap the <strong>Share</strong> button (square with an arrow).</li><li>Tap <strong>Add to Home Screen</strong>, then <strong>Add</strong>.</li></ol>';
-  else body = '<p>Opens full screen like an app, with no browser bars.</p><ol><li>Tap the browser menu <strong>⋮</strong>.</li><li>Tap <strong>Add to Home screen</strong> or <strong>Install app</strong>.</li><li>Open Talk Time from the new icon.</li></ol>';
-  return '<div class="installbox"><h3>Add to home screen</h3>' + body + '</div>';
-}

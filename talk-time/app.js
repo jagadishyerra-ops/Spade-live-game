@@ -1006,11 +1006,11 @@ function renderAuth() {
       ? `<p class="ahelp">${invited ? 'You were invited! Just add your email.' : 'Ask your partner to send you an invite link, or to read you the family code from their account icon.'}</p>
     <label class="f">Family code<input type="text" id="auJoin" maxlength="6" placeholder="ABC123" autocapitalize="characters" value="${esc(invited || '')}" style="text-transform:uppercase;letter-spacing:3px"></label>
     <label class="f">Your email<input type="text" id="auEmail" inputmode="email" autocomplete="email" placeholder="you@example.com"></label>
-    <button class="btn" data-act="sendcode" style="margin-top:12px">Email me an OTP</button>`
+    <button class="btn" data-act="sendcode" style="margin-top:12px">Email me a sign-in link</button>`
       : `<label class="f">Family name<input type="text" id="auFam" maxlength="60" placeholder="e.g. The Parker family"></label>
     <label class="f">Your email<input type="text" id="auEmail" inputmode="email" autocomplete="email" placeholder="you@example.com"></label>
-    <button class="btn" data-act="sendcode" style="margin-top:12px">Email me an OTP</button>
-    <ul class="aperks"><li>No password. We email you a one-time passcode (OTP).</li><li>Both parents see the same kids, notes and quests</li><li>Works on any phone or tablet, nothing lost if you switch</li></ul>`}
+    <button class="btn" data-act="sendcode" style="margin-top:12px">Email me a sign-in link</button>
+    <ul class="aperks"><li>No password. We email you a sign-in link.</li><li>Both parents see the same kids, notes and quests</li><li>Works on any phone or tablet, nothing lost if you switch</li></ul>`}
     </section>
   </div>`;
   if (authNote || invited) { authNote = ''; setTimeout(() => { const el = $('#signin'); if (el) el.scrollIntoView({block:'start'}); }, 50); }
@@ -1020,7 +1020,7 @@ let authNote = '', authTab = 'new', invited = '';
 function readLinkError() {
   const q = new URLSearchParams((location.hash || '').replace(/^#/, '') + '&' + location.search.replace(/^\?/, ''));
   const code = q.get('error_code') || q.get('error'); if (!code) return;
-  authNote = /expired|otp/i.test(code + ' ' + (q.get('error_description') || '')) ? 'That sign-in link expired or was already used. Send yourself an OTP below.' : 'That sign-in link didn’t work. Send yourself an OTP below.';
+  authNote = /expired|otp/i.test(code + ' ' + (q.get('error_description') || '')) ? 'That sign-in link expired or was already used. Send yourself a new one below.' : 'That sign-in link didn’t work. Send yourself a new one below.';
   try { history.replaceState(null, '', location.pathname); } catch (e) {}
 }
 async function sendCode(b) {
@@ -1030,12 +1030,10 @@ async function sendCode(b) {
   lsSet('tt_pendingjoin', jc || null); lsSet('tt_pendingnew', $('#auFam') ? (($('#auFam').value || '').trim() || 'Our family') : null);
   b.disabled = true; b.innerHTML = '<span class="spin"></span> Sending…';
   const {error} = await sb.auth.signInWithOtp({email, options:{emailRedirectTo:location.origin + location.pathname, shouldCreateUser:true}});
-  if (error) { b.disabled = false; b.textContent = 'Email me a code'; toast(/rate/i.test(error.message) ? 'Too many emails sent. Wait a few minutes and try again.' : 'Couldn’t send the email. Try again.'); return; }
-  authShell(`<h2>Check your email</h2><p>We emailed a one-time passcode (OTP) to <strong>${esc(email)}</strong>. It can take a minute, and it may land in spam.</p>
-    <label class="f" style="max-width:280px">OTP from the email<input type="text" id="auCode" inputmode="numeric" pattern="[0-9]*" maxlength="10" autocomplete="one-time-code" class="otpin" placeholder="123456"></label>
-    <div class="acts" style="justify-content:flex-start;margin-top:12px"><button class="btn" data-act="verifycode" data-v="${esc(email)}">Sign in</button><button class="btn ghost" data-act="authback">Use a different email</button></div>
-    <p class="empty" style="font-size:14px;margin-top:12px">No email? Check spam, or go back and send a new OTP. Each OTP works once and expires after about an hour.</p>`);
-  setTimeout(() => { const i = $('#auCode'); if (i) { i.focus(); i.addEventListener('keydown', e => { if (e.key === 'Enter') { const bt = document.querySelector('[data-act=verifycode]'); if (bt) bt.click(); } }); } }, 50);
+  if (error) { b.disabled = false; b.textContent = 'Email me a sign-in link'; toast(/rate/i.test(error.message) ? 'Too many emails sent. Wait a few minutes and try again.' : 'Couldn’t send the email. Try again.'); return; }
+  authShell(`<h2>Check your email</h2><p>We sent a sign-in link to <strong>${esc(email)}</strong>. Open the email <strong>on this phone</strong> and tap the link. It can take a minute, and it may land in spam.</p>
+    <div class="acts" style="justify-content:flex-start;margin-top:12px"><button class="btn" data-act="reload">I tapped the link</button><button class="btn ghost" data-act="authback">Use a different email</button></div>
+    <p class="empty" style="font-size:14px;margin-top:12px">No email? Check spam, or go back and send a new link. Each link works once and expires after about an hour.</p>`);
 }
 async function verifyCode(b) {
   const token = ($('#auCode').value || '').replace(/\s/g, ''); if (!token) { toast('Enter the OTP from the email.'); return; }

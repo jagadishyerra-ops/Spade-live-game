@@ -208,7 +208,7 @@ function renderHome() {
     const open = lsGet('tt_howopen', false), names = kids.map(k => k.name);
     const who = names.length === 1 ? names[0] : names.slice(0, -1).join(', ') + ' or ' + names[names.length - 1];
     h += `<section class="hero welcome"><div class="wtext"><p class="hi">${greet}, ${esc(leader)}!</p><h2>Who’s talking tonight?</h2>
-      <p>Fifteen minutes of real talk with ${esc(who)}. Flip a card, listen, and see what lights them up.</p>
+      <p>Fifteen minutes of real talk with ${esc(who)}, to discover what truly interests them and why.</p>
 <button class="howlink" data-act="howto" aria-expanded="${open}">How it works <span class="chev" aria-hidden="true">›</span></button></div>
       <div class="wbud">${window.buddySVG ? window.buddySVG('bear', 'happy', 'pip b2') : ''}</div>
       ${open ? `<div class="howgrid">${[['powder','cloud','Talk time','One card at a time, read aloud. Then the screen dims so you can just talk.'],['lavender','question','Riddle round','Three guessing games in the middle of every talk.'],['sage','leaf','Passion map','Reactions, wonders, notes and quests show what each kid loves.'],['butter','flag','Spark Quests','Week-long projects with reading, math and making. They pick, you guide.'],['blush','star','Wonders','Questions nobody can answer get saved and explored together.']].map(([pal, ic, t, d]) => `<div class="ltile" style="--cbg:${PAL[pal].bg};--cline:${PAL[pal].line};--cink:${PAL[pal].ink}"><span class="lico">${ICONS[ic] || ICONS.star || ''}</span><h3>${t}</h3><p>${d}</p></div>`).join('')}</div>` : ''}</section>`;

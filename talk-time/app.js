@@ -216,20 +216,28 @@ function renderHome() {
 }
 
 /* ======================= profile ======================= */
-const TABS = [['dash','Dashboard'],['map','Passion map'],['quests','Quests'],['wonders','Wonders'],['notes','Notes'],['memories','Memory book'],['setup','Settings']];
+const TABS = [['dash','Overview'],['map','Passions'],['quests','Quests'],['journal','Journal']];
 function renderProfile(id, tab) {
   const k0 = S.kids[id]; if (!k0) { renderHome(); return; }
-  tab = tab || 'dash'; view = {name:'profile', kid:id, tab, status:view.status};
+  tab = tab || 'dash'; if (['wonders','notes','memories'].includes(tab)) tab = 'journal';
+  view = {name:'profile', kid:id, tab, status:view.status};
   const k = {...k0, id}, sess = kidSessions(id), notes = visibleNotes(id);
+  if (tab === 'setup') {
+    $('#app').innerHTML = `<div class="prof"><button class="back" data-act="home">‹ All kids</button>
+    <div class="ph setph">${avatar(k, 64)}<div><h2>${esc(k.name)}’s settings</h2><div style="color:var(--mute)">Changes save right away.</div></div></div>` + tabSetup(k) + '</div>';
+    return;
+  }
   const other = notes.find(n => n.by !== leader && n.col === 'notes' && n.at > Date.now() - 7 * DAY);
   let h = `<div class="prof"><button class="back" data-act="home">‹ All kids</button>
   <div class="ph">${avatar(k, 84)}
-  <div><h2>${esc(k.name)}</h2><div style="color:var(--mute)">Age ${ageOf(k)} · ${sess.length} talk${sess.length === 1 ? '' : 's'} · last ${esc(ago(sess[0] && sess[0].at))}</div></div>
-  <div class="acts"><button class="btn ghost" data-act="board" data-id="${esc(id)}">Quest board</button><button class="btn" data-act="start" data-id="${esc(id)}">Start talk time</button></div></div>`;
+  <div><h2>${esc(k.name)}</h2><div style="color:var(--mute)">Age ${ageOf(k)} · ${sess.length} talk${sess.length === 1 ? '' : 's'} · last ${esc(ago(sess[0] && sess[0].at))}</div></div></div>`;
   if (other && tab === 'map') h += `<div class="handoff"><strong>From ${esc(other.by)}, ${esc(ago(other.at))}:</strong> ${esc(other.text || (other.topics || []).join(', ') || 'Talked tonight.')}</div>`;
-  h += `<nav class="tabs" aria-label="Sections">${TABS.map(([t, l]) => `<button data-act="tab" data-v="${t}" data-id="${esc(id)}" aria-pressed="${t === tab}">${l}</button>`).join('')}</nav>`;
-  h += ({dash:tabDash, map:tabMap, quests:tabQuests, wonders:tabWonders, notes:tabNotes, memories:tabMemories, setup:tabSetup}[tab] || tabMap)(k);
+  h += `<nav class="tabs seg4" aria-label="Sections">${TABS.map(([t, l]) => `<button data-act="tab" data-v="${t}" data-id="${esc(id)}" aria-pressed="${t === tab}">${l}</button>`).join('')}</nav>`;
+  h += ({dash:tabDash, map:tabMap, quests:tabQuests, journal:tabJournal}[tab] || tabDash)(k);
   $('#app').innerHTML = h + '</div>';
+}
+function tabJournal(k) {
+  return `<div class="jsec">${tabNotes(k)}</div><h3 class="jhead">Wonders</h3><div class="jsec">${tabWonders(k)}</div><div class="jsec">${tabMemories(k)}</div>`;
 }
 function tabMap(k) {
   const sp = sparksOf(k.id), max = Math.max(1, ...sp.all.map(s => s.score));

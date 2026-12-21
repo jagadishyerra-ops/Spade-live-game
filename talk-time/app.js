@@ -181,7 +181,7 @@ function paintLeader() {
   $('#leaderSeg').innerHTML = [a, b].map(p => `<button data-act="leader" data-v="${esc(p)}" aria-pressed="${p === leader}">${esc(p)}</button>`).join('');
 }
 function rerender() { if (view.name === 'home') renderHome(); else if (view.name === 'profile') renderProfile(view.kid, view.tab); else if (view.name === 'board' && !dlg.open && Q && Q.mode !== 'choose') renderBoard(); }
-function syncText() { if (mode === 'sb' && fam) return view.status || `Synced for ${fam.name}. Your partner can join with invite code ${fam.invite_code}.`; return view.status || (mode === 'db' ? 'Saved to your shared Talk Time. Share this page with your partner so you both see the same kids, notes and quests.' : 'Not signed in. Saved on this phone only.'); }
+function syncText() { if (mode === 'sb' && fam) return view.status || `Synced for ${fam.name}. Family code ${fam.invite_code}.`; return view.status || (mode === 'db' ? 'Saved to your shared Talk Time. Share this page with your partner so you both see the same kids, notes and quests.' : 'Not signed in. Saved on this phone only.'); }
 function kidsSorted() { return list('kids').sort((a, b) => (a.created || 0) - (b.created || 0)); }
 function renderHome() {
   view = {name:'home', status:view.status};
@@ -362,7 +362,7 @@ function kidForm(id) {
 function settingsForm() {
   const [a, b] = parents();
   openDlg(`<h2>Account &amp; settings</h2>
-  ${mode === 'sb' && fam ? `<div class="panel" style="background:#f1f7ff;padding:16px"><p style="margin:0 0 6px"><strong>${esc(fam.name)}</strong> · signed in as ${esc(user && user.email || '')}</p><p style="margin:0 0 10px">Invite code for your partner: <strong style="font-size:22px;letter-spacing:2px">${esc(fam.invite_code)}</strong></p><div class="acts" style="justify-content:flex-start">${localHasData() ? '<button type="button" class="btn ghost sm" data-act="movelocal">Move this device’s data into the family</button>' : ''}<button type="button" class="btn ghost sm" data-act="signout">Sign out</button></div>
+  ${mode === 'sb' && fam ? `<div class="panel" style="background:#f1f7ff;padding:16px"><p style="margin:0 0 6px"><strong>${esc(fam.name)}</strong> · signed in as ${esc(user && user.email || '')}</p><p style="margin:0 0 10px">Family code: <strong style="font-size:22px;letter-spacing:2px">${esc(fam.invite_code)}</strong></p><div class="acts" style="justify-content:flex-start"><button type="button" class="btn sm" data-act="shareinvite">Share invite link</button>${localHasData() ? '<button type="button" class="btn ghost sm" data-act="movelocal">Move this device’s data into the family</button>' : ''}<button type="button" class="btn ghost sm" data-act="signout">Sign out</button></div>
     ${myFams.length > 1 ? `<p style="margin:14px 0 6px;font-weight:700">Your families</p><div class="chips">${myFams.map(f => `<button type="button" data-act="switchfam" data-id="${esc(f.id)}" aria-pressed="${f.id === fam.id}">${esc(f.name)} · ${esc(f.invite_code)}</button>`).join('')}</div>` : ''}
     <p style="margin:14px 0 6px;font-weight:700">Join a family with a code</p><p class="empty" style="font-size:14px;margin:0 0 8px">Got a code from your partner? Enter it to see their kids, notes and quests.</p>
     <div class="joinrow"><input type="text" id="joinCode" maxlength="6" placeholder="ABC123" autocapitalize="characters" aria-label="Family code"><button type="button" class="btn sm" data-act="joinfam2">Join</button></div></div>` : ''}
@@ -897,12 +897,15 @@ document.addEventListener('click', e => {
     case 'gotosign': { const el = $('#signin'); if (el) { el.scrollIntoView({behavior:'smooth', block:'start'}); setTimeout(() => { const i = $('#auEmail'); if (i) i.focus(); }, 400); } break; }
     case 'verifycode': verifyCode(b); break;
     case 'authback': renderAuth(); break;
-    case 'skipauth': lsSet('tt_skipauth', true); startLocal(); break;
     case 'gosignin': closeDlg(); lsSet('tt_skipauth', false); if (b.dataset.v === 'join') authTab = 'join'; S.kids = {}; for (const c of COLS) S[c] = {}; renderAuth(); break;
     case 'mkfam': makeFamily(b); break;
     case 'joinfam': joinFamily(b); break;
     case 'joinfam2': joinAnother(b); break;
     case 'reload': location.reload(); break;
+    case 'shareinvite': { const url = location.origin + location.pathname + '?join=' + fam.invite_code, text = `Join our family on Talk Time so we both see the kids’ talks, notes and quests: ${url}`;
+      if (navigator.share) navigator.share({title:'Join our Talk Time family', text}).catch(() => {});
+      else if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => toast('Invite link copied. Paste it in a text to your partner.'), () => toast(url));
+      else toast(url); break; }
     case 'authtab': authTab = b.dataset.v === 'join' ? 'join' : 'new'; { const e = $('#auEmail') && $('#auEmail').value; renderAuth(); if (e) $('#auEmail').value = e; const el = $('#signin'); if (el) el.scrollIntoView({block:'nearest'}); } break;
     case 'switchfam': if (id && (!fam || id !== fam.id)) { lsSet('tt_fam', id); location.reload(); } break;
     case 'movelocal': closeDlg(); moveLocal(); break;
@@ -980,52 +983,52 @@ function renderAuth() {
   </section>
   <section class="lsign" id="signin"><h3>Get started</h3>
     ${authNote ? `<p class="authnote" role="alert">${esc(authNote)}</p>` : ''}
-    <div class="aseg" role="tablist"><button type="button" role="tab" data-act="authtab" data-v="new" aria-selected="${authTab === 'new'}">I’m new here</button><button type="button" role="tab" data-act="authtab" data-v="join" aria-selected="${authTab === 'join'}">My partner has a code</button></div>
+    <div class="aseg" role="tablist"><button type="button" role="tab" data-act="authtab" data-v="new" aria-selected="${authTab === 'new'}">Start a new family</button><button type="button" role="tab" data-act="authtab" data-v="join" aria-selected="${authTab === 'join'}">Join my partner’s family</button></div>
     ${authTab === 'join'
-      ? `<p class="ahelp">Your partner can find the 6-letter code by tapping the account icon at the top of their Talk Time.</p>
-    <label class="f">Partner’s code<input type="text" id="auJoin" maxlength="6" placeholder="ABC123" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:3px"></label>
+      ? `<p class="ahelp">${invited ? 'You were invited! Just add your email.' : 'Ask your partner to send you an invite link, or to read you the family code from their account icon.'}</p>
+    <label class="f">Family code<input type="text" id="auJoin" maxlength="6" placeholder="ABC123" autocapitalize="characters" value="${esc(invited || '')}" style="text-transform:uppercase;letter-spacing:3px"></label>
     <label class="f">Your email<input type="text" id="auEmail" inputmode="email" autocomplete="email" placeholder="you@example.com"></label>
-    <button class="btn" data-act="sendcode" style="margin-top:12px">Email me a code</button>
-    <p class="ahelp">Enter the code from the email and you’ll land right in your family.</p>`
-      : `<p class="ahelp">Sign in with your email. No password, kids never need an account.</p>
+    <button class="btn" data-act="sendcode" style="margin-top:12px">Email me an OTP</button>`
+      : `<label class="f">Family name<input type="text" id="auFam" maxlength="60" placeholder="The Yerra family"></label>
     <label class="f">Your email<input type="text" id="auEmail" inputmode="email" autocomplete="email" placeholder="you@example.com"></label>
-    <button class="btn" data-act="sendcode" style="margin-top:12px">Email me a code</button>
-    <ul class="aperks"><li>Both parents see the same kids, notes and quests</li><li>Works on any phone or tablet</li><li>Nothing is lost if you switch phones</li></ul>`}
-    <div class="anoacct"><p><strong>Rather not sign in yet?</strong> You can try it without an account. It stays on this phone only: your partner won’t see it, and it’s gone if the browser data is cleared. You can sign in later and keep everything.</p><button class="btn ghost sm" data-act="skipauth">Try without an account</button></div></section>
+    <button class="btn" data-act="sendcode" style="margin-top:12px">Email me an OTP</button>
+    <ul class="aperks"><li>No password. We email you a one-time passcode (OTP).</li><li>Both parents see the same kids, notes and quests</li><li>Works on any phone or tablet, nothing lost if you switch</li></ul>`}
+    </section>
   </div>`;
-  if (authNote) { authNote = ''; setTimeout(() => { const el = $('#signin'); if (el) el.scrollIntoView({block:'start'}); }, 50); }
+  if (authNote || invited) { authNote = ''; setTimeout(() => { const el = $('#signin'); if (el) el.scrollIntoView({block:'start'}); }, 50); }
 }
-let authNote = '', authTab = 'new';
+let authNote = '', authTab = 'new', invited = '';
+(function () { const j = new URLSearchParams(location.search).get('join'); if (j && /^[A-Za-z0-9]{6}$/.test(j)) { invited = j.toUpperCase(); authTab = 'join'; lsSet('tt_pendingjoin', invited); try { history.replaceState(null, '', location.pathname); } catch (e) {} } })();
 function readLinkError() {
   const q = new URLSearchParams((location.hash || '').replace(/^#/, '') + '&' + location.search.replace(/^\?/, ''));
   const code = q.get('error_code') || q.get('error'); if (!code) return;
-  authNote = /expired|otp/i.test(code + ' ' + (q.get('error_description') || '')) ? 'That sign-in link expired or was already used. Send yourself a new code below.' : 'That sign-in link didn’t work. Send yourself a new code below.';
+  authNote = /expired|otp/i.test(code + ' ' + (q.get('error_description') || '')) ? 'That sign-in link expired or was already used. Send yourself an OTP below.' : 'That sign-in link didn’t work. Send yourself an OTP below.';
   try { history.replaceState(null, '', location.pathname); } catch (e) {}
 }
 async function sendCode(b) {
   const jc = $('#auJoin') ? ($('#auJoin').value || '').trim().toUpperCase() : '';
-  if ($('#auJoin') && !/^[A-Z0-9]{6}$/.test(jc)) { toast('Enter the 6-letter code from your partner.'); return; }
+  if ($('#auJoin') && !/^[A-Z0-9]{6}$/.test(jc)) { toast('Enter the 6-letter family code.'); return; }
   const email = ($('#auEmail').value || '').trim(); if (!/^\S+@\S+\.\S+$/.test(email)) { toast('Enter a valid email.'); return; }
-  lsSet('tt_pendingjoin', jc || null);
+  lsSet('tt_pendingjoin', jc || null); lsSet('tt_pendingnew', $('#auFam') ? (($('#auFam').value || '').trim() || 'Our family') : null);
   b.disabled = true; b.innerHTML = '<span class="spin"></span> Sending…';
   const {error} = await sb.auth.signInWithOtp({email, options:{emailRedirectTo:location.origin + location.pathname, shouldCreateUser:true}});
   if (error) { b.disabled = false; b.textContent = 'Email me a code'; toast(/rate/i.test(error.message) ? 'Too many emails sent. Wait a few minutes and try again.' : 'Couldn’t send the email. Try again.'); return; }
-  authShell(`<h2>Check your email</h2><p>We sent a sign-in code to <strong>${esc(email)}</strong>. It can take a minute, and it may land in spam.</p>
-    <label class="f" style="max-width:280px">Code from the email<input type="text" id="auCode" inputmode="numeric" pattern="[0-9]*" maxlength="10" autocomplete="one-time-code" class="otpin" placeholder="123456"></label>
+  authShell(`<h2>Check your email</h2><p>We emailed a one-time passcode (OTP) to <strong>${esc(email)}</strong>. It can take a minute, and it may land in spam.</p>
+    <label class="f" style="max-width:280px">OTP from the email<input type="text" id="auCode" inputmode="numeric" pattern="[0-9]*" maxlength="10" autocomplete="one-time-code" class="otpin" placeholder="123456"></label>
     <div class="acts" style="justify-content:flex-start;margin-top:12px"><button class="btn" data-act="verifycode" data-v="${esc(email)}">Sign in</button><button class="btn ghost" data-act="authback">Use a different email</button></div>
-    <p class="empty" style="font-size:14px;margin-top:12px">No email? Check spam, or go back and send a new code. Codes work once and expire after about an hour.</p>`);
+    <p class="empty" style="font-size:14px;margin-top:12px">No email? Check spam, or go back and send a new OTP. Each OTP works once and expires after about an hour.</p>`);
   setTimeout(() => { const i = $('#auCode'); if (i) { i.focus(); i.addEventListener('keydown', e => { if (e.key === 'Enter') { const bt = document.querySelector('[data-act=verifycode]'); if (bt) bt.click(); } }); } }, 50);
 }
 async function verifyCode(b) {
-  const token = ($('#auCode').value || '').replace(/\s/g, ''); if (!token) { toast('Enter the code from the email.'); return; }
+  const token = ($('#auCode').value || '').replace(/\s/g, ''); if (!token) { toast('Enter the OTP from the email.'); return; }
   b.disabled = true;
   const {error} = await sb.auth.verifyOtp({email:b.dataset.v, token, type:'email'});
-  if (error) { b.disabled = false; b.disabled = false; toast('That code didn’t work. Check the numbers, or go back and send a new one.'); }
+  if (error) { b.disabled = false; b.disabled = false; toast('That OTP didn’t work. Check the numbers, or go back and send a new one.'); }
 }
 function renderFamilySetup() {
-  authShell(`<h2>One last step</h2><p>Is your partner already using Talk Time? Ask for the code from their account icon and use <strong>Join my partner</strong>. Otherwise, start a new family.</p>
+  authShell(`<h2>One last step</h2><p>Start a new family, or join your partner’s with the family code from their account icon.</p>
     <div class="grid2" style="margin-top:8px"><div class="panel" style="background:#f5f9ff"><h3>Start a new family</h3><label class="f">Family name<input type="text" id="famName" maxlength="60" placeholder="The Yerra family"></label><button class="btn" data-act="mkfam" style="margin-top:12px">Create</button></div>
-    <div class="panel" style="background:#f5f9ff"><h3>Join my partner</h3><label class="f">Invite code<input type="text" id="famCode" maxlength="6" placeholder="ABC123" style="text-transform:uppercase;letter-spacing:3px"></label><button class="btn" data-act="joinfam" style="margin-top:12px">Join</button></div></div>
+    <div class="panel" style="background:#f5f9ff"><h3>Join my partner’s family</h3><label class="f">Family code<input type="text" id="famCode" maxlength="6" placeholder="ABC123" style="text-transform:uppercase;letter-spacing:3px"></label><button class="btn" data-act="joinfam" style="margin-top:12px">Join</button></div></div>
     <p class="empty" style="margin-top:12px">Signed in as ${esc(user && user.email || '')}. <button class="btn ghost sm" data-act="signout">Sign out</button></p>`);
 }
 async function rpcAuthed(name, args) {
@@ -1081,12 +1084,14 @@ function subscribeSb() {
   }).subscribe();
 }
 async function afterSignIn() {
-  const pj = lsGet('tt_pendingjoin', null);
-  if (pj) { lsSet('tt_pendingjoin', null); const r = await rpcAuthed('join_family', {p_code:pj}); if (r.data) lsSet('tt_fam', r.data); else setTimeout(() => toast('That partner code wasn’t found. You can enter it again here.'), 400); }
+  const pj = lsGet('tt_pendingjoin', null), pn = lsGet('tt_pendingnew', null);
+  if (pj) { lsSet('tt_pendingjoin', null); const r = await rpcAuthed('join_family', {p_code:pj}); if (r.data) lsSet('tt_fam', r.data); else setTimeout(() => toast('That family code wasn’t found. Check it with your partner.'), 400); }
   const {data, error} = await sb.from('family_members').select('family_id, families(id,name,invite_code,created_at)').eq('user_id', user.id);
   if (data) data.sort((x, y) => String((x.families || {}).created_at).localeCompare(String((y.families || {}).created_at)));
   if (error) { authShell('<h2>Can’t reach Talk Time</h2><p>Check your connection and reload the page.</p>'); return; }
+  if ((!data.length || !data[0].families) && pn) { lsSet('tt_pendingnew', null); const r = await rpcAuthed('create_family', {p_name:pn}); if (!r.error) return afterSignIn(); }
   if (!data.length || !data[0].families) { renderFamilySetup(); return; }
+  lsSet('tt_pendingnew', null);
   myFams = data.map(d => d.families).filter(Boolean);
   const want = lsGet('tt_fam', null);
   fam = myFams.find(f => f.id === want) || myFams[0]; mode = 'sb'; view = {name:'home'};
@@ -1111,13 +1116,12 @@ async function initSb() {
   });
   const {data:{session}} = await sb.auth.getSession();
   if (session) { if (!user) { user = session.user; afterSignIn(); } return; }
-  if (lsGet('tt_skipauth', false)) { startLocal(); return; }
   renderAuth();
 }
 function noSync() {
-  if (lsGet('tt_skipauth', false) || location.protocol === 'file:') { startLocal(); return; }
+  if (location.protocol === 'file:') { startLocal(); return; }
   paintLeader();
-  $('#app').innerHTML = `<section class="hero" style="display:block"><h2>Can’t reach sign-in right now</h2><p>Talk Time couldn’t connect to load your family. Check your internet, then try again. Some ad blockers or private browsing can also block it.</p><div class="acts" style="justify-content:flex-start"><button class="btn" data-act="reload">Try again</button><button class="btn ghost" data-act="skipauth">Use on this device instead</button></div></section>`;
+  $('#app').innerHTML = `<section class="hero" style="display:block"><h2>Can’t reach sign-in right now</h2><p>Talk Time couldn’t connect to load your family. Check your internet, then try again. Some ad blockers or private browsing can also block it.</p><div class="acts" style="justify-content:flex-start"><button class="btn" data-act="reload">Try again</button></div></section>`;
 }
 if (window.claude) { loadLocal(); paintLeader(); renderHome(); }
 else if (window.supabase) { paintLeader(); initSb().catch(noSync); }

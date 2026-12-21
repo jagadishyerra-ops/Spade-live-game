@@ -17,8 +17,8 @@ function classify(text) {
   for (const [id, words] of KW) for (const w of words) if (t.includes(' ' + w + ' ') || t.includes(' ' + w + 's ')) hits[id] = (hits[id] || 0) + 1;
   return Object.entries(hits).sort((a, b) => b[1] - a[1]).map(x => x[0]);
 }
-const CARDS = (window.TT_CARDS || []).map(([id, bands, type, text, nudges]) => ({id, bands, type, text, nudges, dom: classify(text)[0] || null}))
-  .concat((window.TT_SPARKS || []).map(([id, bands, type, text, dom]) => ({id, bands, type, text, dom, spark:true})));
+const CARDS = (window.TT_CARDS || []).map(([id, bands, type, text, nudges, dom]) => ({id, bands, type, text, nudges: nudges && nudges.length ? nudges : undefined, dom: dom || classify(text)[0] || null}))
+  .concat((window.TT_SPARKS || []).map(([id, bands, type, text, dom, nudges]) => ({id, bands, type, text, dom, nudges: nudges && nudges.length ? nudges : undefined, spark:true})));
 const TYPES = Object.assign({spark:'Spark', qcheck:'Quest check-in'}, window.TT_TYPES || {});
 const CATS = window.TT_CATS || [], DEPTH = window.TT_DEPTH || {}, FOLLOW = window.TT_FOLLOW || {}, FOLLOW_DOM = window.TT_FOLLOW_DOM || {};
 function tagsOf(c) {
@@ -36,7 +36,7 @@ function tagsOf(c) {
 }
 CARDS.forEach(c => { c.tags = tagsOf(c); c.depth = DEPTH[c.type] ?? 1; });
 const RKIND = {who:'Who am I?', what:'What am I?', classic:'Riddle', turn:'Your turn'};
-const RIDDLES = (window.TT_RIDDLES || []).map(([id, bands, kind, dom, clues, answer, fact, talk]) => ({id, bands, type:'riddle', kind, dom, clues, answer, fact, talk, text:clues[0], tags:['riddles'], depth:0}));
+const RIDDLES = (window.TT_RIDDLES || []).map(([id, bands, kind, dom, clues, answer, fact, talk, nudges]) => ({id, bands, type:'riddle', kind, dom, clues, answer, fact, talk, nudges: nudges && nudges.length ? nudges : undefined, text:clues[0], tags:['riddles'], depth:0}));
 if (!CATS.find(c => c.id === 'riddles')) CATS.splice(1, 0, {id:'riddles', name:'Riddles & guessing'});
 function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 function followUps(c) {

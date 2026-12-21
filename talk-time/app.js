@@ -361,17 +361,18 @@ function kidForm(id) {
 }
 function settingsForm() {
   const [a, b] = parents();
-  openDlg(`<h2>Account &amp; settings</h2>
+  const out = mode === 'local' && !!sb;
+  openDlg(`<h2>${out ? 'Account' : 'Account &amp; settings'}</h2>
   ${mode === 'sb' && fam ? `<div class="panel" style="background:#f1f7ff;padding:16px"><p style="margin:0 0 6px"><strong>${esc(fam.name)}</strong> · signed in as ${esc(user && user.email || '')}</p><p style="margin:0 0 10px">Family code: <strong style="font-size:22px;letter-spacing:2px">${esc(fam.invite_code)}</strong></p><div class="acts" style="justify-content:flex-start"><button type="button" class="btn sm" data-act="shareinvite">Share invite link</button>${localHasData() ? '<button type="button" class="btn ghost sm" data-act="movelocal">Move this device’s data into the family</button>' : ''}<button type="button" class="btn ghost sm" data-act="signout">Sign out</button></div>
     ${myFams.length > 1 ? `<p style="margin:14px 0 6px;font-weight:700">Your families</p><div class="chips">${myFams.map(f => `<button type="button" data-act="switchfam" data-id="${esc(f.id)}" aria-pressed="${f.id === fam.id}">${esc(f.name)} · ${esc(f.invite_code)}</button>`).join('')}</div>` : ''}
     <p style="margin:14px 0 6px;font-weight:700">Join a family with a code</p><p class="empty" style="font-size:14px;margin:0 0 8px">Got a code from your partner? Enter it to see their kids, notes and quests.</p>
     <div class="joinrow"><input type="text" id="joinCode" maxlength="6" placeholder="ABC123" autocapitalize="characters" aria-label="Family code"><button type="button" class="btn sm" data-act="joinfam2">Join</button></div></div>` : ''}
   ${mode === 'local' && sb ? `<div class="panel" style="background:#f1f7ff;padding:16px"><p style="margin:0 0 10px"><strong>You’re not signed in.</strong> Sign in to save your talks and share them with your partner.</p><button type="button" class="btn sm" data-act="gosignin">Sign in</button></div>` : ''}
-  <label class="f">First grown-up<input type="text" id="p1" value="${esc(a)}" maxlength="20"></label>
+  ${out ? '' : `  <label class="f">First grown-up<input type="text" id="p1" value="${esc(a)}" maxlength="20"></label>
   <label class="f">Second grown-up<input type="text" id="p2" value="${esc(b)}" maxlength="20"></label>
-  <label class="chk"><input type="checkbox" id="rd" ${readAloud ? 'checked' : ''}> Read cards and answers out loud</label>
+  <label class="chk"><input type="checkbox" id="rd" ${readAloud ? 'checked' : ''}> Read cards and answers out loud</label>`}
   ${installHTML()}
-  <div class="acts"><button type="button" class="btn ghost" data-act="close">Cancel</button><button type="button" class="btn" data-act="savesettings">Save</button></div>`);
+  ${out ? '<div class="acts"><button type="button" class="btn ghost" data-act="close">Close</button></div>' : '<div class="acts"><button type="button" class="btn ghost" data-act="close">Cancel</button><button type="button" class="btn" data-act="savesettings">Save</button></div>'}`);
 }
 function confirmBox(msg, act, id, yes) { openDlg(`<h2>Are you sure?</h2><p>${esc(msg)}</p><div class="acts"><button type="button" class="btn ghost" data-act="close">Keep</button><button type="button" class="btn" data-act="${act}" data-id="${esc(id)}">${esc(yes || 'Remove')}</button></div>`); }
 function wonderForm(kidId) {

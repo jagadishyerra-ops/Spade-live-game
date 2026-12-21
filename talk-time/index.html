@@ -50,7 +50,7 @@ main{padding:8px max(4vw,16px) 48px;max-width:1240px;margin:0 auto}
 .av{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;font:800 30px sans-serif;color:#fff;flex:none}
 .kid h2{font-size:32px}.kid .meta{color:var(--mute);font-size:15px}
 .kid .go{font-size:22px;padding:14px;border-radius:18px}
-.kid .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.kid .row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.kid .row .btn{padding-left:8px;padding-right:8px;white-space:nowrap}@media (max-width:360px){.kid .row .btn{white-space:normal;line-height:1.1}}
 .kstat{display:grid;grid-template-columns:1fr 1fr;gap:10px}.kstat div{background:#f5f9ff;border-radius:16px;padding:10px 12px}.kstat b{display:block;font:800 20px/1.1 sans-serif}.kstat small{color:var(--mute);font-size:13px;font-weight:700}
 .add{background:rgba(255,255,255,.55);border:3px dashed #cfe5f7;border-radius:28px;min-height:220px;display:grid;place-items:center;font:700 22px sans-serif;color:var(--mute)}
 .hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,300px);gap:24px;align-items:center;background:var(--card);box-shadow:0 10px 30px rgba(74,168,240,.12);border-radius:28px;padding:clamp(20px,4vw,40px);margin-bottom:24px}
@@ -308,7 +308,7 @@ textarea{min-height:110px;resize:vertical}
   .kid .kgear{width:38px;min-height:38px}
   .kstat{gap:8px}.kstat div{padding:6px 10px;border-radius:12px}.kstat small{font-size:12px}.kstat b{font-size:16px}
   .kid .go{font-size:19px;padding:10px;min-height:48px;border-radius:14px}
-  .kid .row{gap:8px}.kid .row .btn{min-height:40px;padding:6px 8px;font-size:15px}
+  .kid .row{gap:6px}.kid .row .btn{min-height:40px;padding:6px 4px;font-size:clamp(13px,4vw,15px)}
   .add{min-height:72px;font-size:18px;border-radius:20px}
 }
 </style>

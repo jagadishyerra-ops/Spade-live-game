@@ -206,10 +206,10 @@ function renderHome() {
       const last = kidSessions(k.id)[0], sp = sparksOf(k.id), q = activeQuest(k.id);
       const top = sp.top[0], rise = sp.rising[0];
       const qd = q ? (q.steps || []).filter(s => s.done).length : 0;
-      return `<article class="kid" style="--kc:${(BUDDIES[buddyOf(k)] || {}).ring || '#e6dccb'}"><div class="who">${avatar(k)}<div style="flex:1"><h2>${esc(k.name)}</h2><div class="meta">Age ${ageOf(k)} · last talk ${esc(ago(last && last.at))}</div></div><button class="iconbtn kgear" data-act="kidset" data-id="${esc(k.id)}" aria-label="${esc(k.name)}'s settings" title="${esc(k.name)}'s settings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></button></div>
+      return `<article class="kid" style="--kc:${(BUDDIES[buddyOf(k)] || {}).ring || '#e6dccb'}"><div class="who">${avatar(k)}<div style="flex:1"><h2>${esc(k.name)}</h2><div class="meta">Age ${ageOf(k)} · last talk ${esc(ago(last && last.at))}</div></div></div>
         <div class="kstat"><div><small>Top spark</small><b>${esc(top ? top.name : 'Still exploring')}</b>${rise ? `<small>Rising: ${esc(rise.name)}</small>` : ''}</div><div><small>Quest</small><b>${q ? esc(q.title) : 'None yet'}</b>${q ? `<small>${qd} of ${(q.steps || []).length} steps done</small>` : ''}</div></div>
         <button class="btn go" data-act="start" data-id="${esc(k.id)}">Start talk time</button>
-        <div class="row"><button class="btn ghost" data-act="board" data-id="${esc(k.id)}">Quest board</button><button class="btn ghost" data-act="profile" data-id="${esc(k.id)}">Dashboard</button></div></article>`;
+        <div class="row"><button class="btn ghost" data-act="board" data-id="${esc(k.id)}">Quest board</button><button class="btn ghost" data-act="profile" data-id="${esc(k.id)}">Dashboard</button><button class="btn ghost" data-act="kidset" data-id="${esc(k.id)}" aria-label="${esc(k.name)}'s settings">Settings</button></div></article>`;
     }).join('') + `<button class="add" data-act="addkid">+ Add a kid</button></div>`;
   }
   $('#app').innerHTML = h;

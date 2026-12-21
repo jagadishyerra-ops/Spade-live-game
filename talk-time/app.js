@@ -199,8 +199,9 @@ function renderHome() {
     h += `<section class="hero welcome"><div class="wtext"><p class="hi">${greet}, ${esc(leader)}!</p><h2>Who’s talking tonight?</h2>
       <p>Fifteen minutes of real talk with ${esc(who)}. Flip a card, listen, and see what lights them up.</p>
       <button class="btn ghost sm" data-act="howto" aria-expanded="${open}">${open ? 'Hide how it works' : 'How Talk Time works'}</button>
-      ${open ? `<ul class="how"><li><strong>Talk time:</strong> one card at a time, read aloud, then the screen dims so you can just talk.</li><li><strong>Riddle round:</strong> three guessing games in the middle of every talk.</li><li><strong>Passion map:</strong> reactions, wonders, notes and quests build a picture of what each kid loves.</li><li><strong>Spark Quests:</strong> week-long projects with reading, math and making. They pick, you guide.</li><li><strong>Wonders:</strong> questions nobody can answer get saved and explored together.</li></ul>` : ''}</div>
-      <div class="wbud">${window.buddySVG ? window.buddySVG('bear', 'happy', 'pip b2') : ''}</div></section>`;
+</div>
+      <div class="wbud">${window.buddySVG ? window.buddySVG('bear', 'happy', 'pip b2') : ''}</div>
+      ${open ? `<div class="howgrid">${[['powder','cloud','Talk time','One card at a time, read aloud. Then the screen dims so you can just talk.'],['lavender','question','Riddle round','Three guessing games in the middle of every talk.'],['sage','leaf','Passion map','Reactions, wonders, notes and quests show what each kid loves.'],['butter','flag','Spark Quests','Week-long projects with reading, math and making. They pick, you guide.'],['blush','star','Wonders','Questions nobody can answer get saved and explored together.']].map(([pal, ic, t, d]) => `<div class="ltile" style="--cbg:${PAL[pal].bg};--cline:${PAL[pal].line};--cink:${PAL[pal].ink}"><span class="lico">${ICONS[ic] || ICONS.star || ''}</span><h3>${t}</h3><p>${d}</p></div>`).join('')}</div>` : ''}</section>`;
     h += `<div class="kids">` + kids.map(k => {
       const last = kidSessions(k.id)[0], sp = sparksOf(k.id), q = activeQuest(k.id);
       const top = sp.top[0], rise = sp.rising[0];

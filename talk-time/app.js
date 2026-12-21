@@ -183,6 +183,16 @@ function paintLeader() {
 }
 function rerender() { if (view.name === 'home') renderHome(); else if (view.name === 'profile') renderProfile(view.kid, view.tab); else if (view.name === 'board' && !dlg.open && Q && Q.mode !== 'choose') renderBoard(); }
 function syncText() { if (mode === 'sb' && fam) return view.status || `Synced for ${fam.name}. Family code ${fam.invite_code}.`; return view.status || (mode === 'db' ? 'Saved to your shared Talk Time. Share this page with your partner so you both see the same kids, notes and quests.' : 'Not signed in. Saved on this phone only.'); }
+function wireKidRow() {
+  const r = $('#kidRow'), d = $('#kidDots'); if (!r || !d) return;
+  const sync = () => {
+    const fits = r.scrollWidth <= r.clientWidth + 2; d.hidden = fits; r.classList.toggle('fits', fits);
+    let best = 0, bd = 1e9; [...r.children].forEach((c, i) => { const dist = Math.abs(c.offsetLeft - r.offsetLeft - r.scrollLeft); if (dist < bd) { bd = dist; best = i; } });
+    if (r.scrollLeft + r.clientWidth >= r.scrollWidth - 4) best = r.children.length - 1;
+    d.querySelectorAll('button').forEach((x, i) => x.setAttribute('aria-current', i === best));
+  };
+  r.addEventListener('scroll', () => requestAnimationFrame(sync), {passive:true}); window.addEventListener('resize', sync); sync();
+}
 function kidsSorted() { return list('kids').sort((a, b) => (a.created || 0) - (b.created || 0)); }
 function renderHome() {
   view = {name:'home', status:view.status};
@@ -202,7 +212,8 @@ function renderHome() {
 <button class="howlink" data-act="howto" aria-expanded="${open}">How it works <span class="chev" aria-hidden="true">›</span></button></div>
       <div class="wbud">${window.buddySVG ? window.buddySVG('bear', 'happy', 'pip b2') : ''}</div>
       ${open ? `<div class="howgrid">${[['powder','cloud','Talk time','One card at a time, read aloud. Then the screen dims so you can just talk.'],['lavender','question','Riddle round','Three guessing games in the middle of every talk.'],['sage','leaf','Passion map','Reactions, wonders, notes and quests show what each kid loves.'],['butter','flag','Spark Quests','Week-long projects with reading, math and making. They pick, you guide.'],['blush','star','Wonders','Questions nobody can answer get saved and explored together.']].map(([pal, ic, t, d]) => `<div class="ltile" style="--cbg:${PAL[pal].bg};--cline:${PAL[pal].line};--cink:${PAL[pal].ink}"><span class="lico">${ICONS[ic] || ICONS.star || ''}</span><h3>${t}</h3><p>${d}</p></div>`).join('')}</div>` : ''}</section>`;
-    h += `<div class="kids">` + kids.map(k => {
+    const many = kids.length > 1;
+    h += `<div class="kids${many ? ' many' : ''}" id="kidRow">` + kids.map(k => {
       const last = kidSessions(k.id)[0], sp = sparksOf(k.id), q = activeQuest(k.id);
       const top = sp.top[0], rise = sp.rising[0];
       const qd = q ? (q.steps || []).filter(s => s.done).length : 0;
@@ -210,9 +221,10 @@ function renderHome() {
         <div class="kstat"><div><small>Top spark</small><b>${esc(top ? top.name : 'Still exploring')}</b>${rise ? `<small>Rising: ${esc(rise.name)}</small>` : ''}</div><div><small>Quest</small><b>${q ? esc(q.title) : 'None yet'}</b>${q ? `<small>${qd} of ${(q.steps || []).length} steps done</small>` : ''}</div></div>
         <button class="btn go" data-act="start" data-id="${esc(k.id)}">Start talk time</button>
         <div class="row"><button class="btn ghost" data-act="board" data-id="${esc(k.id)}">Quest board</button><button class="btn ghost" data-act="profile" data-id="${esc(k.id)}">Dashboard</button><button class="btn ghost" data-act="kidset" data-id="${esc(k.id)}" aria-label="${esc(k.name)}'s settings">Settings</button></div></article>`;
-    }).join('') + `<button class="add" data-act="addkid">+ Add a kid</button></div>`;
+    }).join('') + `</div>${many ? `<div class="kdots" id="kidDots">${kids.map((k, i) => `<button data-act="kidgo" data-v="${i}" aria-label="Show ${esc(k.name)}" aria-current="${i === 0}"></button>`).join('')}</div>` : ''}<button class="add addsm" data-act="addkid">+ Add a kid</button>`;
   }
   $('#app').innerHTML = h;
+  wireKidRow();
 }
 
 /* ======================= profile ======================= */
@@ -900,6 +912,7 @@ document.addEventListener('click', e => {
     case 'joinfam': joinFamily(b); break;
     case 'joinfam2': joinAnother(b); break;
     case 'reload': location.reload(); break;
+    case 'kidgo': { const r = $('#kidRow'), c = r && r.children[+b.dataset.v]; if (c) r.scrollTo({left:c.offsetLeft - r.offsetLeft, behavior:'smooth'}); break; }
     case 'install': if (installEvt) { installEvt.prompt(); installEvt.userChoice.finally(() => { installEvt = null; closeDlg(); }); } break;
     case 'shareinvite': { const url = location.origin + location.pathname + '?join=' + fam.invite_code, text = `Join our family on Talk Time so we both see the kids’ talks, notes and quests: ${url}`;
       if (navigator.share) navigator.share({title:'Join our Talk Time family', text}).catch(() => {});

@@ -985,11 +985,11 @@ function renderAuth() {
       ? `<p class="ahelp">Your partner can find the 6-letter code by tapping the account icon at the top of their Talk Time.</p>
     <label class="f">Partner’s code<input type="text" id="auJoin" maxlength="6" placeholder="ABC123" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:3px"></label>
     <label class="f">Your email<input type="text" id="auEmail" inputmode="email" autocomplete="email" placeholder="you@example.com"></label>
-    <button class="btn" data-act="sendcode" style="margin-top:12px">Email me a sign-in link</button>
-    <p class="ahelp">Tap the link in the email and you’ll land right in your family.</p>`
+    <button class="btn" data-act="sendcode" style="margin-top:12px">Email me a code</button>
+    <p class="ahelp">Enter the code from the email and you’ll land right in your family.</p>`
       : `<p class="ahelp">Sign in with your email. No password, kids never need an account.</p>
     <label class="f">Your email<input type="text" id="auEmail" inputmode="email" autocomplete="email" placeholder="you@example.com"></label>
-    <button class="btn" data-act="sendcode" style="margin-top:12px">Email me a sign-in link</button>
+    <button class="btn" data-act="sendcode" style="margin-top:12px">Email me a code</button>
     <ul class="aperks"><li>Both parents see the same kids, notes and quests</li><li>Works on any phone or tablet</li><li>Nothing is lost if you switch phones</li></ul>`}
     <div class="anoacct"><p><strong>Rather not sign in yet?</strong> You can try it without an account. It stays on this phone only: your partner won’t see it, and it’s gone if the browser data is cleared. You can sign in later and keep everything.</p><button class="btn ghost sm" data-act="skipauth">Try without an account</button></div></section>
   </div>`;
@@ -999,7 +999,7 @@ let authNote = '', authTab = 'new';
 function readLinkError() {
   const q = new URLSearchParams((location.hash || '').replace(/^#/, '') + '&' + location.search.replace(/^\?/, ''));
   const code = q.get('error_code') || q.get('error'); if (!code) return;
-  authNote = /expired|otp/i.test(code + ' ' + (q.get('error_description') || '')) ? 'That sign-in link expired or was already used. Links work once, for about an hour. Send yourself a new one below.' : 'That sign-in link didn’t work. Send yourself a new one below.';
+  authNote = /expired|otp/i.test(code + ' ' + (q.get('error_description') || '')) ? 'That sign-in link expired or was already used. Send yourself a new code below.' : 'That sign-in link didn’t work. Send yourself a new code below.';
   try { history.replaceState(null, '', location.pathname); } catch (e) {}
 }
 async function sendCode(b) {
@@ -1009,17 +1009,18 @@ async function sendCode(b) {
   lsSet('tt_pendingjoin', jc || null);
   b.disabled = true; b.innerHTML = '<span class="spin"></span> Sending…';
   const {error} = await sb.auth.signInWithOtp({email, options:{emailRedirectTo:location.origin + location.pathname, shouldCreateUser:true}});
-  if (error) { b.disabled = false; b.textContent = 'Email me a sign-in link'; toast(/rate/i.test(error.message) ? 'Too many emails sent. Wait a few minutes and try again.' : 'Couldn’t send the email. Try again.'); return; }
-  authShell(`<h2>Check your email</h2><p>We sent a sign-in email to <strong>${esc(email)}</strong>. Open it <strong>on this device</strong> and tap the link.</p>
-    <p class="empty">If the email shows a 6-digit code instead, type it here:</p>
-    <label class="f" style="max-width:260px">Code<input type="text" id="auCode" inputmode="numeric" maxlength="10" autocomplete="one-time-code"></label>
-    <div class="acts" style="justify-content:flex-start;margin-top:12px"><button class="btn" data-act="verifycode" data-v="${esc(email)}">Sign in</button><button class="btn ghost" data-act="authback">Use a different email</button></div>`);
+  if (error) { b.disabled = false; b.textContent = 'Email me a code'; toast(/rate/i.test(error.message) ? 'Too many emails sent. Wait a few minutes and try again.' : 'Couldn’t send the email. Try again.'); return; }
+  authShell(`<h2>Check your email</h2><p>We sent a sign-in code to <strong>${esc(email)}</strong>. It can take a minute, and it may land in spam.</p>
+    <label class="f" style="max-width:280px">Code from the email<input type="text" id="auCode" inputmode="numeric" pattern="[0-9]*" maxlength="10" autocomplete="one-time-code" class="otpin" placeholder="123456"></label>
+    <div class="acts" style="justify-content:flex-start;margin-top:12px"><button class="btn" data-act="verifycode" data-v="${esc(email)}">Sign in</button><button class="btn ghost" data-act="authback">Use a different email</button></div>
+    <p class="empty" style="font-size:14px;margin-top:12px">No email? Check spam, or go back and send a new code. Codes work once and expire after about an hour.</p>`);
+  setTimeout(() => { const i = $('#auCode'); if (i) { i.focus(); i.addEventListener('keydown', e => { if (e.key === 'Enter') { const bt = document.querySelector('[data-act=verifycode]'); if (bt) bt.click(); } }); } }, 50);
 }
 async function verifyCode(b) {
   const token = ($('#auCode').value || '').replace(/\s/g, ''); if (!token) { toast('Enter the code from the email.'); return; }
   b.disabled = true;
   const {error} = await sb.auth.verifyOtp({email:b.dataset.v, token, type:'email'});
-  if (error) { b.disabled = false; toast('That code didn’t work. Check it or request a new email.'); }
+  if (error) { b.disabled = false; b.disabled = false; toast('That code didn’t work. Check the numbers, or go back and send a new one.'); }
 }
 function renderFamilySetup() {
   authShell(`<h2>One last step</h2><p>Is your partner already using Talk Time? Ask for the code from their account icon and use <strong>Join my partner</strong>. Otherwise, start a new family.</p>

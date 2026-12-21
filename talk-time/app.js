@@ -186,7 +186,7 @@ function kidsSorted() { return list('kids').sort((a, b) => (a.created || 0) - (b
 function renderHome() {
   view = {name:'home', status:view.status};
   const kids = kidsSorted();
-  let h = `<p class="status" id="syncline">${esc(syncText())}</p>`;
+  let h = `<p class="status" id="syncline">${esc(syncText())}</p>${mode === 'local' && !window.claude && !view.status ? `<p class="status" style="margin-top:-6px"><button class="linkbtn" data-act="gosignin">Sign in to see your family’s kids</button></p>` : ''}`;
   if (mode === 'sb' && localHasData() && !lsGet('tt_moved', false)) h += `<div class="handoff" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span style="flex:1;min-width:200px"><strong>This device has Talk Time data saved before you signed in.</strong> Move it into your family so it syncs everywhere?</span><button class="btn" data-act="movelocal">Move it</button><button class="btn ghost sm" data-act="dismissmove">Not now</button></div>`;
   if (!kids.length) {
     h += `<section class="hero"><div><h2>Find what lights them up.</h2><p>Fifteen minutes a day of real talk, built to discover your kid’s passions and grow them into learning.</p>
@@ -902,6 +902,7 @@ document.addEventListener('click', e => {
     case 'mkfam': makeFamily(b); break;
     case 'joinfam': joinFamily(b); break;
     case 'joinfam2': joinAnother(b); break;
+    case 'reload': location.reload(); break;
     case 'switchfam': if (id && (!fam || id !== fam.id)) { lsSet('tt_fam', id); location.reload(); } break;
     case 'movelocal': closeDlg(); moveLocal(); break;
     case 'dismissmove': lsSet('tt_moved', true); renderHome(); break;
@@ -1098,14 +1099,20 @@ async function initSb() {
   if (lsGet('tt_skipauth', false)) { startLocal(); return; }
   renderAuth();
 }
-if (window.supabase && !window.claude) { paintLeader(); initSb().catch(() => startLocal()); }
-else { loadLocal(); paintLeader(); renderHome(); }
+function noSync() {
+  if (lsGet('tt_skipauth', false) || location.protocol === 'file:') { startLocal(); return; }
+  paintLeader();
+  $('#app').innerHTML = `<section class="hero" style="display:block"><h2>Can’t reach sign-in right now</h2><p>Talk Time couldn’t connect to load your family. Check your internet, then try again. Some ad blockers or private browsing can also block it.</p><div class="acts" style="justify-content:flex-start"><button class="btn" data-act="reload">Try again</button><button class="btn ghost" data-act="skipauth">Use on this device instead</button></div></section>`;
+}
+if (window.claude) { loadLocal(); paintLeader(); renderHome(); }
+else if (window.supabase) { paintLeader(); initSb().catch(noSync); }
+else noSync();
 (async () => {
   const [d, u, t, dc, sm] = await Promise.all([use('db'), use('user'), use('tts'), use('dictation'), use('sample')]);
   tts = t; dict = dc || webDictation(); ai = sm;
   if (dict) { dict.onFinal(({text}) => { if (micTarget && text) micTarget.value = (micTarget.value ? micTarget.value.trimEnd() + ' ' : '') + text; }); dict.onState(({state}) => { if (state === 'idle' && micBtn) { micBtn.classList.remove('live'); micBtn.lastChild.textContent = ' Tap to talk'; micBtn = null; } }); }
   if (d) { db = d; mode = 'db'; try { uid = u ? await u.id() : null; } catch (e) { uid = null; } subscribe(); }
-  view.status = null; rerender();
+  if (window.claude) { view.status = null; rerender(); }
 })();
 }
 

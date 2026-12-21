@@ -673,6 +673,12 @@ function tellMore() {
   const id = T.i, mark = l.more;
   setTimeout(() => { const ll = T && T.log[id]; if (T && T.i === id && ll && ll.more === mark) speak(q); }, 250);
 }
+// An open nudge sheet closes on any tap; a tap outside it only closes it.
+document.addEventListener('click', e => {
+  const nu = document.getElementById('nudge'); if (!nu || !nu.classList.contains('on')) return;
+  if (e.target.closest('#nudge, [data-act=nudges]')) return;
+  e.preventDefault(); e.stopPropagation(); nu.classList.remove('on');
+}, true);
 function lightsDown(now) { const st = $('#stage'), nu = $('#nudge'); if (view.name === 'session' && nu && !nu.classList.contains('on') && !dlg.open && (now || $('#cw.flipped'))) st.classList.add('dim'); }
 function wake() { $('#stage').classList.remove('dim'); }
 function logSecs() { const l = T && T.log[T.i]; if (l && l.t0 && !l.secs) l.secs = Math.round((Date.now() - l.t0) / 1000); }

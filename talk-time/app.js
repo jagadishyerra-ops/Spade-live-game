@@ -1,6 +1,7 @@
 {
 /* ======================= basics ======================= */
 const $ = s => document.querySelector(s);
+let appKnown = false, installEvt = null;
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
@@ -1133,11 +1134,9 @@ else noSync();
   if (window.claude) { view.status = null; rerender(); }
 })();
 // Home screen app: lets the browser install Talk Time so it opens full screen.
-let installEvt = null;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });
 window.addEventListener('appinstalled', () => { installEvt = null; lsSet('tt_installed', true); toast('Talk Time is on your home screen.'); });
 if (isStandalone()) lsSet('tt_installed', true);
-let appKnown = false;
 (async () => {
   if (window.claude || isStandalone()) return;
   try { if (navigator.getInstalledRelatedApps) { const r = await navigator.getInstalledRelatedApps(); if (r && r.length) appKnown = true; else lsSet('tt_installed', false); } } catch (e) {}

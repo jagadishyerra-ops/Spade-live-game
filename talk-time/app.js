@@ -370,6 +370,7 @@ function settingsForm() {
   <label class="f">First grown-up<input type="text" id="p1" value="${esc(a)}" maxlength="20"></label>
   <label class="f">Second grown-up<input type="text" id="p2" value="${esc(b)}" maxlength="20"></label>
   <label class="chk"><input type="checkbox" id="rd" ${readAloud ? 'checked' : ''}> Read cards and answers out loud</label>
+  ${installHTML()}
   <div class="acts"><button type="button" class="btn ghost" data-act="close">Cancel</button><button type="button" class="btn" data-act="savesettings">Save</button></div>`);
 }
 function confirmBox(msg, act, id, yes) { openDlg(`<h2>Are you sure?</h2><p>${esc(msg)}</p><div class="acts"><button type="button" class="btn ghost" data-act="close">Keep</button><button type="button" class="btn" data-act="${act}" data-id="${esc(id)}">${esc(yes || 'Remove')}</button></div>`); }
@@ -897,6 +898,7 @@ document.addEventListener('click', e => {
     case 'joinfam': joinFamily(b); break;
     case 'joinfam2': joinAnother(b); break;
     case 'reload': location.reload(); break;
+    case 'install': if (installEvt) { installEvt.prompt(); installEvt.userChoice.finally(() => { installEvt = null; closeDlg(); }); } break;
     case 'shareinvite': { const url = location.origin + location.pathname + '?join=' + fam.invite_code, text = `Join our family on Talk Time so we both see the kids’ talks, notes and quests: ${url}`;
       if (navigator.share) navigator.share({title:'Join our Talk Time family', text}).catch(() => {});
       else if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => toast('Invite link copied. Paste it in a text to your partner.'), () => toast(url));
@@ -1143,3 +1145,20 @@ else noSync();
   }
   document.addEventListener('visibilitychange', check); setInterval(check, 30 * 60 * 1000);
 })();
+
+// Home screen app: lets the browser install Talk Time so it opens full screen.
+let installEvt = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });
+window.addEventListener('appinstalled', () => { installEvt = null; toast('Talk Time is on your home screen.'); });
+if (!window.claude && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/talk-time/sw.js', {scope:'/talk-time'}).catch(() => {});
+function isStandalone() { return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true; }
+function installHTML() {
+  if (window.claude) return '';
+  if (isStandalone()) return '<div class="installbox"><h3>Home screen app</h3><p style="margin:0">You’re using Talk Time from your home screen. 🎉</p></div>';
+  const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  let body;
+  if (installEvt) body = '<p>Opens full screen like an app, with no browser bars.</p><button type="button" class="btn sm" data-act="install">Add to home screen</button>';
+  else if (ios) body = '<p>Opens full screen like an app, with no browser bars.</p><ol><li>Open this page in <strong>Safari</strong>.</li><li>Tap the <strong>Share</strong> button (square with an arrow).</li><li>Tap <strong>Add to Home Screen</strong>, then <strong>Add</strong>.</li></ol>';
+  else body = '<p>Opens full screen like an app, with no browser bars.</p><ol><li>Tap the browser menu <strong>⋮</strong>.</li><li>Tap <strong>Add to Home screen</strong> or <strong>Install app</strong>.</li><li>Open Talk Time from the new icon.</li></ol>';
+  return '<div class="installbox"><h3>Add to home screen</h3>' + body + '</div>';
+}

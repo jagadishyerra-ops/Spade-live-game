@@ -370,12 +370,7 @@ function settingsForm() {
   <label class="f">First grown-up<input type="text" id="p1" value="${esc(a)}" maxlength="20"></label>
   <label class="f">Second grown-up<input type="text" id="p2" value="${esc(b)}" maxlength="20"></label>
   <label class="chk"><input type="checkbox" id="rd" ${readAloud ? 'checked' : ''}> Read cards and answers out loud</label>
-  <div class="f" style="font-weight:800">Voice<div class="chips" id="voiceC"></div></div>
-  <button type="button" class="btn ghost sm" data-act="trysay" style="align-self:flex-start">Try it</button>
-  <p class="empty" style="font-size:14px">✦ marks the most natural voices. For a warmer voice on iPhone or iPad: Settings › Accessibility › Spoken Content › Voices › English, then download an Enhanced or Premium voice such as Ava or Zoe. It will show up here.</p>
-  <p class="empty" style="font-size:14px">${esc(mode === 'sb' ? 'Kids, notes, quests and wonders sync to everyone in your family. Private notes stay with the grown-up who wrote them.' : mode === 'db' ? 'Kids, notes, quests and wonders are shared with anyone you share this page with. Private notes stay with the grown-up who wrote them and are never sent to Claude.' : 'Everything is saved on this device only.')}</p>
   <div class="acts"><button type="button" class="btn ghost" data-act="close">Cancel</button><button type="button" class="btn" data-act="savesettings">Save</button></div>`);
-  paintVoices();
 }
 function confirmBox(msg, act, id, yes) { openDlg(`<h2>Are you sure?</h2><p>${esc(msg)}</p><div class="acts"><button type="button" class="btn ghost" data-act="close">Keep</button><button type="button" class="btn" data-act="${act}" data-id="${esc(id)}">${esc(yes || 'Remove')}</button></div>`); }
 function wonderForm(kidId) {
@@ -413,7 +408,7 @@ function noteForm(kidId) {
 /* ======================= voice ======================= */
 /* Voice: Claude voices where offered, otherwise the most natural voice this device has */
 const CLAUDE_VOICES = [['rounded','Rounded'],['buttery','Buttery'],['airy','Airy'],['glassy','Glassy']];
-let voicePref = lsGet('tt_voice', null), muted = lsGet('tt_muted', false);
+let voicePref = null, muted = lsGet('tt_muted', false);
 function webVoices() { try { return ('speechSynthesis' in window) ? speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang)) : []; } catch (e) { return []; } }
 function rankVoice(v) {
   const n = v.name; let s = 0;
